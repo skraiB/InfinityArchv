@@ -269,11 +269,11 @@
             perspective: 1000px;
         }
 
-        /* Позиционный контейнер карточки (движение по дуге влево) */
+        /* Позиционный контейнер карточки (вертикальная карусель) */
         .carousel-card {
             position: absolute;
-            width: 225px;
-            height: 225px;
+            width: 255px;
+            height: 255px;
             cursor: pointer;
             perspective: 850px;
             will-change: transform, opacity;
@@ -310,12 +310,12 @@
             pointer-events: none;
         }
         .hamster-emoji {
-            font-size: 92px;
+            font-size: 104px;
             line-height: 1;
             filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.1));
         }
         .hamster-name {
-            font-size: 20px;
+            font-size: 22px;
             font-weight: 800;
             color: #343a40;
             letter-spacing: -0.2px;
@@ -363,7 +363,8 @@
         .arrow-btn {
             position: absolute;
             z-index: 120;
-            left: calc(50% + 18px);
+            left: 50%;
+            transform: translateX(-50%);
             width: 36px;
             height: 36px;
             border-radius: 50%;
@@ -380,8 +381,8 @@
         }
         .arrow-btn.up { top: 2px; }
         .arrow-btn.down { bottom: 2px; }
-        .arrow-btn:hover { border-color: #2ecc71; color: #2ecc71; transform: scale(1.08); }
-        .arrow-btn:active { transform: scale(0.95); }
+        .arrow-btn:hover { border-color: #2ecc71; color: #2ecc71; transform: translateX(-50%) scale(1.08); }
+        .arrow-btn:active { transform: translateX(-50%) scale(0.95); }
 
         /* Точки-индикаторы справа по вертикали */
         .slider-dots {
@@ -669,12 +670,12 @@
                 gap: 10px;
             }
             .left-panel { padding: 12px; gap: 10px; border-radius: 18px; }
-            .carousel-wrapper { height: 215px; }
-            .carousel-card { width: 140px; height: 140px; }
-            .hamster-emoji { font-size: 56px; }
-            .hamster-name { font-size: 15px; }
+            .carousel-wrapper { height: 225px; }
+            .carousel-card { width: 160px; height: 160px; }
+            .hamster-emoji { font-size: 64px; }
+            .hamster-name { font-size: 16px; }
             .card-tilt-inner { border-radius: 18px; }
-            .arrow-btn { width: 28px; height: 28px; font-size: 11px; left: calc(50% + 6px); }
+            .arrow-btn { width: 28px; height: 28px; font-size: 11px; left: 50%; }
             .slider-dots { gap: 7px; padding: 4px; }
             .dot { width: 7px; height: 7px; }
             .progress-section { padding: 10px 12px; }
@@ -1053,19 +1054,19 @@
         const dotsContainer = document.getElementById('slider-dots');
 
         const CAROUSEL_ARC_DESKTOP = [
-            { d: 0.0, x: 36,   y: 0,   scale: 1.00, rot: 0,  opacity: 1.00 },
-            { d: 1.0, x: -18,  y: 84,  scale: 0.76, rot: 4,  opacity: 0.94 },
-            { d: 2.0, x: -68,  y: 142, scale: 0.56, rot: 8,  opacity: 0.78 },
-            { d: 3.0, x: -112, y: 182, scale: 0.40, rot: 12, opacity: 0.52 },
-            { d: 3.5, x: -135, y: 202, scale: 0.25, rot: 14, opacity: 0.00 }
+            { d: 0.0, x: 0, y: 0,   scale: 1.00, rot: 0, opacity: 1.00 },
+            { d: 1.0, x: 0, y: 96,  scale: 0.76, rot: 0, opacity: 0.94 },
+            { d: 2.0, x: 0, y: 158, scale: 0.56, rot: 0, opacity: 0.76 },
+            { d: 3.0, x: 0, y: 198, scale: 0.40, rot: 0, opacity: 0.42 },
+            { d: 3.5, x: 0, y: 216, scale: 0.25, rot: 0, opacity: 0.00 }
         ];
 
         const CAROUSEL_ARC_MOBILE = [
-            { d: 0.0, x: 20,  y: 0,   scale: 1.00, rot: 0,  opacity: 1.00 },
-            { d: 1.0, x: -14, y: 48,  scale: 0.76, rot: 4,  opacity: 0.94 },
-            { d: 2.0, x: -45, y: 80,  scale: 0.56, rot: 8,  opacity: 0.78 },
-            { d: 3.0, x: -70, y: 102, scale: 0.40, rot: 12, opacity: 0.00 },
-            { d: 3.5, x: -82, y: 112, scale: 0.25, rot: 14, opacity: 0.00 }
+            { d: 0.0, x: 0, y: 0,   scale: 1.00, rot: 0, opacity: 1.00 },
+            { d: 1.0, x: 0, y: 52,  scale: 0.76, rot: 0, opacity: 0.94 },
+            { d: 2.0, x: 0, y: 84,  scale: 0.56, rot: 0, opacity: 0.72 },
+            { d: 3.0, x: 0, y: 106, scale: 0.40, rot: 0, opacity: 0.00 },
+            { d: 3.5, x: 0, y: 116, scale: 0.25, rot: 0, opacity: 0.00 }
         ];
 
         const carouselPhysics = {
