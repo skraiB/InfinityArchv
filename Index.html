@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Хомяк и Задания</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #ffffff;
+            margin: 0;
+            padding: 20px 28px;
+            font-family: system-ui, -apple-system, sans-serif;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Главный каркас во весь экран */
+        .app-shell {
+            width: 100%;
+            max-width: 1100px;
+            height: 100%;
+            max-height: 700px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* Верхняя шапка */
+        .top-bar {
+            position: relative;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        /* Переключатель периодов с интерактивным откликом при наведении */
+        .tabs {
+            display: flex;
+            background: #f1f3f5;
+            padding: 5px;
+            border-radius: 14px;
+            gap: 5px;
+            width: 326px;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 8px 0;
+            border: none;
+            background: transparent;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 14px;
+            color: #495057;
+            cursor: pointer;
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+                        background-color 0.2s ease,
+                        color 0.2s ease,
+                        box-shadow 0.2s ease;
+        }
+        .tab-btn:hover:not(.active) {
+            background: rgba(255, 255, 255, 0.78);
+            color: #2ecc71;
+            transform: translateY(-1.5px) scale(1.04);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+        }
+        .tab-btn.active {
+            background: #ffffff;
+            color: #2ecc71;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.07);
+        }
+        .tab-btn.active:hover {
+            transform: translateY(-1px) scale(1.03);
+            box-shadow: 0 5px 14px rgba(46, 204, 113, 0.18);
+        }
+        .tab-btn:active {
+            transform: translateY(0) scale(0.96);
+        }
+
+        .top-right-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Огонек ударного режима */
+        .streak-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            background-color: #f1f3f5;
+            border: 2px solid #e9ecef;
+            color: #adb5bd;
+            font-weight: 800;
+            font-size: 16px;
+            user-select: none;
+            transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .streak-icon { width: 20px; height: 20px; display: block; }
+        .flame-outer { fill: #ced4da; transition: fill 0.35s ease; }
+        .flame-inner { fill: #e9ecef; transition: fill 0.35s ease; }
+
+        .streak-badge.lit {
+            background-color: #fff4e6;
+            border-color: #ff922b;
+            color: #ff922b;
+            box-shadow: 0 4px 14px rgba(255, 146, 43, 0.25);
+            animation: streakPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .streak-badge.lit .flame-outer { fill: #ff922b; }
+        .streak-badge.lit .flame-inner { fill: #ffd43b; }
+        .streak-badge.lit .streak-icon { animation: flamePulse 1.8s infinite ease-in-out; }
+
+        /* Кнопка шестеренки */
+        .gear-btn {
+            position: relative;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background-color: #f1f3f5;
+            border: 2px solid #e9ecef;
+            color: #868e96;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            padding: 0;
+        }
+        .gear-btn svg {
+            width: 19px;
+            height: 19px;
+            fill: currentColor;
+            transition: transform 0.35s ease;
+        }
+        .gear-btn:hover { border-color: #ced4da; color: #495057; }
+        .gear-btn.open { background-color: #e8f8f0; border-color: #2ecc71; color: #2ecc71; }
+        .gear-btn.open svg { transform: rotate(65deg); }
+
+        .sync-dot {
+            position: absolute;
+            top: 0px;
+            right: 0px;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            border: 2px solid #ffffff;
+            display: none;
+        }
+        .sync-dot.visible { display: block; }
+
+        /* Всплывающее окно синхронизации */
+        .cloud-box {
+            position: absolute;
+            top: 48px;
+            right: 0;
+            z-index: 50;
+            width: 360px;
+            padding: 14px 16px;
+            background: #ffffff;
+            border: 1px solid #dee2e6;
+            border-radius: 16px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            animation: fadeSlide 0.2s ease-out;
+        }
+        .cloud-box.open { display: flex; }
+
+        @keyframes fadeSlide {
+            from { opacity: 0; transform: translateY(-6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .cloud-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            font-weight: 600;
+            color: #495057;
+        }
+        .cloud-indicator { font-size: 12px; font-weight: 600; color: #868e96; }
+        .cloud-controls { display: flex; gap: 6px; }
+        .cloud-url-input {
+            flex: 1;
+            padding: 8px 10px;
+            border: 1px solid #ced4da;
+            border-radius: 8px;
+            font-size: 12px;
+            outline: none;
+        }
+        .cloud-url-input:focus { border-color: #2ecc71; }
+        .cloud-btn {
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid #ced4da;
+            background: #f8f9fa;
+            font-size: 12px;
+            font-weight: 600;
+            color: #343a40;
+            cursor: pointer;
+        }
+        .cloud-btn:hover { border-color: #2ecc71; color: #2ecc71; background: #ffffff; }
+
+        /* --- Двухколоночная рабочая зона --- */
+        .workspace {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: 465px 1fr;
+            gap: 28px;
+            align-items: stretch;
+        }
+
+        /* ЛЕВАЯ КОЛОНКА: Карусель по дуге + Шкала баллов */
+        .left-panel {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 24px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            min-height: 0;
+        }
+
+        .carousel-section {
+            width: 100%;
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 6px;
+        }
+
+        .carousel-wrapper {
+            position: relative;
+            flex: 1;
+            height: 100%;
+            max-height: 460px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+        }
+        .carousel-stage {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            perspective: 1000px;
+        }
+
+        /* Позиционный контейнер карточки (движение по дуге влево) */
+        .carousel-card {
+            position: absolute;
+            width: 225px;
+            height: 225px;
+            transition: transform 0.48s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.45s ease;
+            cursor: pointer;
+            perspective: 850px;
+        }
+
+        /* Внутренняя 3D-оболочка в стиле Steam */
+        .card-tilt-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: 24px;
+            overflow: hidden;
+            background: #ffffff;
+            border: 3px solid #ffffff;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+            transform-style: preserve-3d;
+            transition: transform 0.35s cubic-bezier(0.23, 1, 0.32, 1),
+                        box-shadow 0.35s ease;
+            will-change: transform;
+        }
+        .card-tilt-inner.is-tilting {
+            transition: box-shadow 0.2s ease;
+        }
+
+        /* Встроенный контент карточки хомяка */
+        .hamster-card-art {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            pointer-events: none;
+        }
+        .hamster-emoji {
+            font-size: 92px;
+            line-height: 1;
+            filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.1));
+        }
+        .hamster-name {
+            font-size: 20px;
+            font-weight: 800;
+            color: #343a40;
+            letter-spacing: -0.2px;
+        }
+
+        .carousel-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            pointer-events: none;
+        }
+
+        /* Световой глянцевый блик поверх карточки */
+        .card-glare {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            background: radial-gradient(
+                circle at 50% 50%,
+                rgba(255, 255, 255, 0.55) 0%,
+                rgba(255, 255, 255, 0.12) 42%,
+                rgba(255, 255, 255, 0) 70%
+            );
+            mix-blend-mode: overlay;
+        }
+        .card-tilt-inner.is-tilting .card-glare {
+            opacity: 1;
+        }
+
+        /* Позиции карточек по дуге */
+        .carousel-card.pos-0 {
+            transform: translate(36px, 0) scale(1);
+            z-index: 6;
+            opacity: 1;
+            cursor: grab;
+        }
+        .carousel-card.pos-0 .card-tilt-inner {
+            box-shadow: 0 16px 34px rgba(0, 0, 0, 0.16);
+        }
+        .carousel-card.pos-0 .card-tilt-inner.is-tilting {
+            box-shadow: 0 26px 46px rgba(0, 0, 0, 0.26);
+        }
+
+        .carousel-card.pos-up-1 {
+            transform: translate(-18px, -84px) scale(0.76) rotate(-4deg);
+            z-index: 4;
+            opacity: 0.94;
+        }
+        .carousel-card.pos-down-1 {
+            transform: translate(-18px, 84px) scale(0.76) rotate(4deg);
+            z-index: 4;
+            opacity: 0.94;
+        }
+
+        .carousel-card.pos-up-2 {
+            transform: translate(-68px, -142px) scale(0.56) rotate(-8deg);
+            z-index: 3;
+            opacity: 0.78;
+        }
+        .carousel-card.pos-down-2 {
+            transform: translate(-68px, 142px) scale(0.56) rotate(8deg);
+            z-index: 3;
+            opacity: 0.78;
+        }
+
+        .carousel-card.pos-up-3 {
+            transform: translate(-112px, -182px) scale(0.40) rotate(-12deg);
+            z-index: 2;
+            opacity: 0.52;
+        }
+        .carousel-card.pos-down-3 {
+            transform: translate(-112px, 182px) scale(0.40) rotate(12deg);
+            z-index: 2;
+            opacity: 0.52;
+        }
+
+        .carousel-card.pos-hidden {
+            transform: translate(-135px, 0) scale(0.25);
+            z-index: 1;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* Кнопки стрелок сверху и снизу */
+        .arrow-btn {
+            position: absolute;
+            z-index: 10;
+            left: calc(50% + 18px);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 1.5px solid #e9ecef;
+            background-color: rgba(255, 255, 255, 0.95);
+            color: #343a40;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            transition: all 0.2s ease;
+        }
+        .arrow-btn.up { top: 2px; }
+        .arrow-btn.down { bottom: 2px; }
+        .arrow-btn:hover { border-color: #2ecc71; color: #2ecc71; transform: scale(1.08); }
+        .arrow-btn:active { transform: scale(0.95); }
+
+ /* Точки-индикаторы справа с изгибом по дуге */
+   ...
+   .dot:nth-child(1), .dot:nth-child(7) { transform: translateX(-5px); }
+   .dot:nth-child(2), .dot:nth-child(6) { transform: translateX(-2px); }
+   .dot:nth-child(3), .dot:nth-child(5) { transform: translateX(0px); }
+   .dot:nth-child(4) { transform: translateX(1px); }
+        }
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #dee2e6;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .dot:nth-child(1), .dot:nth-child(7) { transform: translateX(-5px); }
+        .dot:nth-child(2), .dot:nth-child(6) { transform: translateX(-2px); }
+        .dot:nth-child(3), .dot:nth-child(5) { transform: translateX(0px); }
+        .dot:nth-child(4) { transform: translateX(1px); }
+
+        .dot.active {
+            background-color: #2ecc71;
+            height: 20px;
+            width: 8px;
+            border-radius: 4px;
+        }
+
+        /* Шкала прогресса и счетчик */
+        .progress-section {
+            width: 100%;
+            background: #ffffff;
+            padding: 15px 18px;
+            border-radius: 16px;
+            border: 1px solid #e9ecef;
+            flex-shrink: 0;
+        }
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+            font-weight: 600;
+            color: #212529;
+            font-size: 15px;
+        }
+        #period-label {
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .goal-controls {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 5px;
+            min-width: 0;
+            flex-wrap: wrap;
+        }
+        .score-fraction {
+            display: inline-flex;
+            align-items: baseline;
+            font-weight: 700;
+            font-size: 15px;
+            color: #212529;
+            word-break: break-all;
+        }
+        #goal-display-text {
+            display: inline;
+        }
+        .goal-input {
+            display: none;
+            min-width: 64px;
+            max-width: 140px;
+            padding: 2px 6px;
+            margin-left: 2px;
+            border: 1.5px solid #2ecc71;
+            border-radius: 6px;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 700;
+            text-align: center;
+            outline: none;
+            background-color: #f8f9fa;
+            color: #212529;
+            -moz-appearance: textfield;
+        }
+        .goal-input::-webkit-outer-spin-button,
+        .goal-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .goal-input.editing {
+            display: inline-block;
+        }
+
+        .points-word {
+            white-space: nowrap;
+            font-weight: 600;
+        }
+
+        /* Кнопка с рисунком карандаша */
+        .edit-goal-btn {
+            width: 28px;
+            height: 28px;
+            flex-shrink: 0;
+            border-radius: 8px;
+            border: 1px solid #e9ecef;
+            background-color: #f8f9fa;
+            color: #868e96;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+            transition: all 0.2s ease;
+        }
+        .edit-goal-btn svg {
+            width: 14px;
+            height: 14px;
+            fill: currentColor;
+        }
+        .edit-goal-btn:hover {
+            border-color: #ced4da;
+            color: #343a40;
+        }
+        .edit-goal-btn.active {
+            background-color: #2ecc71;
+            border-color: #2ecc71;
+            color: #ffffff;
+        }
+
+        .progress-bar-bg { width: 100%; height: 14px; background-color: #e9ecef; border-radius: 7px; overflow: hidden; }
+        .progress-bar-fill { height: 100%; width: 0%; background-color: #2ecc71; transition: width 0.3s ease; }
+
+        /* ПРАВАЯ КОЛОНКА: Поле ввода + список заданий */
+        .right-panel {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 24px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            min-height: 0;
+        }
+
+        .add-task-panel {
+            width: 100%;
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .input-text {
+            flex: 1;
+            padding: 11px 14px;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            font-size: 14px;
+            outline: none;
+            background: #ffffff;
+        }
+        .input-text:focus, .input-points:focus { border-color: #2ecc71; }
+        .input-points {
+            width: 68px;
+            padding: 11px 8px;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            font-size: 14px;
+            text-align: center;
+            outline: none;
+            background: #ffffff;
+        }
+        .add-btn {
+            background-color: #2ecc71;
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            padding: 0 18px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease;
+        }
+        .add-btn:hover { background-color: #27ae60; transform: translateY(-1px) scale(1.03); }
+        .add-btn:active { transform: scale(0.97); }
+
+        /* Пространство вокруг карточек */
+        .tasks-list {
+            width: 100%;
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            padding: 4px 8px 6px 6px;
+            margin: -4px -4px -6px -6px;
+        }
+        .tasks-list::-webkit-scrollbar { width: 6px; }
+        .tasks-list::-webkit-scrollbar-track { background: transparent; }
+        .tasks-list::-webkit-scrollbar-thumb { background: #dee2e6; border-radius: 4px; }
+        .tasks-list::-webkit-scrollbar-thumb:hover { background: #ced4da; }
+
+        /* Плашка задания с плавным увеличением при наведении */
+        .task-card {
+            background-color: #ffffff;
+            border: 2px solid #e9ecef;
+            border-radius: 14px;
+            padding: 12px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.22s cubic-bezier(0.25, 1, 0.5, 1),
+                        box-shadow 0.22s ease,
+                        border-color 0.2s ease,
+                        background-color 0.2s ease;
+            user-select: none;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+        .task-card:hover {
+            border-color: #ced4da;
+            transform: scale(1.022);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+            z-index: 2;
+        }
+        .task-card:active {
+            transform: scale(0.99);
+        }
+        .task-card.completed {
+            background-color: #e8f8f0;
+            border-color: #2ecc71;
+            color: #1d8348;
+        }
+        .task-card.completed:hover {
+            border-color: #27ae60;
+            box-shadow: 0 6px 16px rgba(46, 204, 113, 0.14);
+        }
+        .task-title { font-weight: 500; font-size: 14.5px; flex: 1; word-break: break-word; }
+        .task-actions { display: flex; align-items: center; gap: 8px; }
+        .task-reward {
+            font-weight: 700;
+            font-size: 12.5px;
+            background: #f1f3f5;
+            padding: 5px 10px;
+            border-radius: 8px;
+            color: #495057;
+            white-space: nowrap;
+        }
+        .task-card.completed .task-reward { background: #2ecc71; color: #ffffff; }
+        .delete-btn {
+            background: transparent;
+            border: none;
+            color: #adb5bd;
+            font-size: 17px;
+            line-height: 1;
+            padding: 4px 6px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .delete-btn:hover { background-color: #fee2e2; color: #e03131; }
+
+        @keyframes streakPop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.18); }
+            100% { transform: scale(1); }
+        }
+        @keyframes flamePulse {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            50% { transform: scale(1.1) rotate(-3deg); }
+        }
+
+        /* Адаптация для мобильных экранов */
+        @media (max-width: 860px) {
+            body { padding: 12px; }
+            .app-shell { max-height: none; gap: 10px; }
+            .tabs { width: 215px; }
+            .tab-btn { font-size: 12.5px; padding: 7px 0; }
+            .workspace {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr;
+                gap: 10px;
+            }
+            .left-panel { padding: 12px; gap: 10px; border-radius: 18px; }
+            .carousel-wrapper { height: 215px; }
+            .carousel-card { width: 140px; height: 140px; }
+            .hamster-emoji { font-size: 56px; }
+            .hamster-name { font-size: 15px; }
+            .card-tilt-inner { border-radius: 18px; }
+            .carousel-card.pos-0 { transform: translate(20px, 0) scale(1); }
+            .carousel-card.pos-up-1 { transform: translate(-14px, -48px) scale(0.76) rotate(-4deg); }
+            .carousel-card.pos-down-1 { transform: translate(-14px, 48px) scale(0.76) rotate(4deg); }
+            .carousel-card.pos-up-2 { transform: translate(-45px, -80px) scale(0.56) rotate(-8deg); }
+            .carousel-card.pos-down-2 { transform: translate(-45px, 80px) scale(0.56) rotate(8deg); }
+            .carousel-card.pos-up-3, .carousel-card.pos-down-3 { opacity: 0; pointer-events: none; }
+            .arrow-btn { width: 28px; height: 28px; font-size: 11px; left: calc(50% + 6px); }
+            .progress-section { padding: 10px 12px; }
+            .progress-header { margin-bottom: 6px; font-size: 13.5px; }
+            .right-panel { padding: 12px; border-radius: 18px; gap: 10px; }
+            .cloud-box { width: calc(100vw - 24px); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <!-- Верхняя шапка -->
+        <div class="top-bar">
+            <div class="tabs">
+                <button class="tab-btn active" id="tab-day" onclick="switchPeriod('day')">День</button>
+                <button class="tab-btn" id="tab-week" onclick="switchPeriod('week')">Неделя</button>
+                <button class="tab-btn" id="tab-month" onclick="switchPeriod('month')">Месяц</button>
+            </div>
+
+            <div class="top-right-controls">
+                <div class="streak-badge" id="streak-badge" title="Загорается при выполнении дневной нормы баллов">
+                    <svg class="streak-icon" viewBox="0 0 24 24">
+                        <path class="flame-outer" d="M12.83 1.48c-.32-.41-.95-.34-1.17.13-.95 2.02-2.73 3.92-4.14 5.56C5.64 9.35 4 11.66 4 14.5 4 18.92 7.58 22.5 12 22.5s8-3.58 8-8c0-3.52-2.02-6.66-4.01-8.98-.33-.38-.92-.27-1.1.2-.36.96-.96 1.83-1.69 2.38-.23.17-.55.02-.57-.27-.11-2.29-.68-4.57-1.8-6.35z"/>
+                        <path class="flame-inner" d="M12 20.5c-2.49 0-4.5-2.01-4.5-4.5 0-1.68.93-3.11 2.15-4.29.68-.66 1.42-1.26 1.93-2.08.18-.29.61-.24.73.08.45 1.19 1.38 2.04 2.29 2.91 1.16 1.11 1.9 2.22 1.9 3.38 0 2.49-2.01 4.5-4.5 4.5z"/>
+                    </svg>
+                    <span id="streak-count">0</span>
+                </div>
+
+                <button class="gear-btn" id="gear-btn" onclick="toggleCloudBox()" title="Настройки синхронизации">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+                    </svg>
+                    <span class="sync-dot" id="sync-dot"></span>
+                </button>
+            </div>
+
+            <!-- Всплывающая панель синхронизации -->
+            <div class="cloud-box" id="cloud-box">
+                <div class="cloud-header">
+                    <span>☁️ Синхронизация</span>
+                    <span class="cloud-indicator" id="cloud-indicator">Не подключено</span>
+                </div>
+                <div class="cloud-controls">
+                    <input type="url" id="cloud-url-input" class="cloud-url-input" placeholder="Вставьте ссылку синхронизации...">
+                    <button class="cloud-btn" onclick="connectAndPullCloud()">Подключить</button>
+                    <button class="cloud-btn" onclick="pullFromCloud()" title="Обновить данные">↻</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Основная область: Левая и Правая панели -->
+        <div class="workspace">
+            <!-- СЛЕВА: Карусель по дуге со Steam-наклоном и шкала баллов -->
+            <div class="left-panel">
+                <div class="carousel-section">
+                    <div class="carousel-wrapper" id="carousel-wrapper">
+                        <button class="arrow-btn up" onclick="changeSlide(-1)" title="Предыдущая карточка">&#9650;</button>
+                        <div class="carousel-stage" id="carousel-stage"></div>
+                        <button class="arrow-btn down" onclick="changeSlide(1)" title="Следующая карточка">&#9660;</button>
+                    </div>
+                    <div class="slider-dots" id="slider-dots"></div>
+                </div>
+
+                <div class="progress-section">
+                    <div class="progress-header">
+                        <span id="period-label">Баллы дня</span>
+                        <div class="goal-controls">
+                            <span class="score-fraction"><span id="current-score">0</span>/<span id="goal-display-text">30</span><input
+                                type="number"
+                                id="max-score-input"
+                                class="goal-input"
+                                value="30"
+                                min="1"
+                                oninput="changeGoal(this.value)"
+                                onkeydown="handleGoalKey(event)"
+                                onblur="lockGoalEdit()"
+                                title="Цель баллов"
+                            ></span>
+                            <span class="points-word">баллов</span>
+                            <button
+                                type="button"
+                                class="edit-goal-btn"
+                                id="edit-goal-btn"
+                                onmousedown="event.preventDefault()"
+                                onclick="toggleGoalEdit()"
+                                title="Редактировать цель баллов"
+                            >
+                                <svg viewBox="0 0 24 24">
+                                    <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" id="progress-fill"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- СПРАВА: Форма создания и список заданий -->
+            <div class="right-panel">
+                <div class="add-task-panel">
+                    <input type="text" id="task-input" class="input-text" placeholder="Новое задание..." onkeypress="handleEnter(event)">
+                    <input type="number" id="points-input" class="input-points" value="10" min="1" title="Количество баллов">
+                    <button class="add-btn" onclick="addNewTask()">Добавить</button>
+                </div>
+
+                <div class="tasks-list" id="tasks-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'hamster_tracker_state_v1';
+        const CLOUD_URL_KEY = 'hamster_google_sheet_url';
+
+        let syncTimeout = null;
+        let isGoalEditing = false;
+
+        /* --- Редактирование цели баллов --- */
+        function fitGoalEditInput() {
+            const input = document.getElementById('max-score-input');
+            const len = Math.max(3, String(input.value || '').length + 1);
+            input.style.width = Math.min(len + 1, 14) + 'ch';
+        }
+
+        function toggleGoalEdit() {
+            const input = document.getElementById('max-score-input');
+            const displaySpan = document.getElementById('goal-display-text');
+            const btn = document.getElementById('edit-goal-btn');
+
+            if (!isGoalEditing) {
+                isGoalEditing = true;
+                displaySpan.style.display = 'none';
+                input.classList.add('editing');
+                btn.classList.add('active');
+                fitGoalEditInput();
+                input.focus();
+                input.select();
+            } else {
+                lockGoalEdit();
+            }
+        }
+
+        function lockGoalEdit() {
+            const input = document.getElementById('max-score-input');
+            const displaySpan = document.getElementById('goal-display-text');
+            const btn = document.getElementById('edit-goal-btn');
+
+            if (!isGoalEditing) return;
+            isGoalEditing = false;
+
+            let val = parseInt(input.value);
+            if (isNaN(val) || val <= 0) {
+                val = 10;
+                input.value = val;
+                changeGoal(val);
+            }
+
+            displaySpan.textContent = val;
+            displaySpan.style.display = 'inline';
+            input.classList.remove('editing');
+            btn.classList.remove('active');
+        }
+
+        function handleGoalKey(event) {
+            if (event.key === 'Enter' || event.key === 'Escape') {
+                lockGoalEdit();
+            }
+        }
+
+        /* --- Открытие и закрытие всплывающей панели --- */
+        function toggleCloudBox(forceClose = false) {
+            const box = document.getElementById('cloud-box');
+            const btn = document.getElementById('gear-btn');
+            if (forceClose) {
+                box.classList.remove('open');
+                btn.classList.remove('open');
+            } else {
+                box.classList.toggle('open');
+                btn.classList.toggle('open');
+            }
+        }
+
+        /* --- Календарные даты --- */
+        function getLocalDateStr(dateObj = new Date()) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function diffInDays(dateStr1, dateStr2) {
+            const [y1, m1, d1] = dateStr1.split('-').map(Number);
+            const [y2, m2, d2] = dateStr2.split('-').map(Number);
+            const utc1 = Date.UTC(y1, m1 - 1, d1);
+            const utc2 = Date.UTC(y2, m2 - 1, d2);
+            return Math.round((utc2 - utc1) / (1000 * 60 * 60 * 24));
+        }
+
+        /* --- Набор карточек хомяков --- */
+        const hamsterCardsData = [
+            { bg1: '#fff3cd', bg2: '#ffe69c', emoji: '🐹', title: 'Рыжик' },
+            { bg1: '#d1e7dd', bg2: '#a3cfbb', emoji: '🌻', title: 'Семка' },
+            { bg1: '#cfe2ff', bg2: '#9ec5fe', emoji: '💤', title: 'Соня' },
+            { bg1: '#f8d7da', bg2: '#f1aeb5', emoji: '🍎', title: 'Пухляш' },
+            { bg1: '#e2d9f3', bg2: '#c5b3e6', emoji: '⚡', title: 'Шустрик' },
+            { bg1: '#ffe5d0', bg2: '#feb272', emoji: '🧀', title: 'Чизик' },
+            { bg1: '#d3f9d8', bg2: '#8ce99a', emoji: '🍀', title: 'Лаки' }
+        ];
+
+        const defaultState = {
+            updatedAt: 0,
+            currentSlide: 0,
+            currentPeriod: 'day',
+            lastOpenDate: getLocalDateStr(),
+            streak: { baseCount: 0, lastCompletedDate: null },
+            periodsData: {
+                day: {
+                    label: 'Баллы дня',
+                    goal: 30,
+                    tasks: [
+                        { title: 'Налить свежую воду в поилку', points: 10, completed: false },
+                        { title: 'Покормить хомяка семечками', points: 10, completed: false },
+                        { title: 'Погладить пушистые щечки', points: 10, completed: false }
+                    ]
+                },
+                week: {
+                    label: 'Баллы недели',
+                    goal: 100,
+                    tasks: [
+                        { title: 'Почистить колесо для бега', points: 20, completed: false },
+                        { title: 'Сменить наполнитель в домике', points: 30, completed: false },
+                        { title: 'Устроить прогулку по комнате', points: 25, completed: false }
+                    ]
+                },
+                month: {
+                    label: 'Баллы месяца',
+                    goal: 300,
+                    tasks: [
+                        { title: 'Генеральная уборка всей клетки', points: 100, completed: false },
+                        { title: 'Купить новую пачку корма и лакомств', points: 80, completed: false },
+                        { title: 'Обновить деревянные погрызушки', points: 60, completed: false }
+                    ]
+                }
+            }
+        };
+
+        function normalizeCalendarRules(stateObj) {
+            const today = getLocalDateStr();
+            if (stateObj.lastOpenDate !== today) {
+                stateObj.periodsData.day.tasks.forEach(t => t.completed = false);
+                stateObj.lastOpenDate = today;
+            }
+            if (stateObj.streak && stateObj.streak.lastCompletedDate) {
+                const gap = diffInDays(stateObj.streak.lastCompletedDate, today);
+                if (gap > 1 || gap < 0) {
+                    stateObj.streak.baseCount = 0;
+                    stateObj.streak.lastCompletedDate = null;
+                }
+            }
+            return stateObj;
+        }
+
+        let appState = loadLocalState();
+
+        function loadLocalState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return structuredClone(defaultState);
+                return normalizeCalendarRules(JSON.parse(raw));
+            } catch (e) {
+                return structuredClone(defaultState);
+            }
+        }
+
+        function saveState(pushCloud = true) {
+            appState.updatedAt = Date.now();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+
+            if (pushCloud) {
+                schedulePushToCloud();
+            }
+        }
+
+        /* --- Синхронизация --- */
+        function setCloudStatus(text, color = '#868e96', showDot = false) {
+            const el = document.getElementById('cloud-indicator');
+            const dot = document.getElementById('sync-dot');
+            el.textContent = text;
+            el.style.color = color;
+
+            if (showDot) {
+                dot.classList.add('visible');
+                dot.style.backgroundColor = color;
+            } else {
+                dot.classList.remove('visible');
+            }
+        }
+
+        function getCloudUrl() {
+            return (localStorage.getItem(CLOUD_URL_KEY) || '').trim();
+        }
+
+        async function connectAndPullCloud() {
+            const inputVal = document.getElementById('cloud-url-input').value.trim();
+            if (!inputVal) {
+                localStorage.removeItem(CLOUD_URL_KEY);
+                setCloudStatus('Отключено', '#868e96', false);
+                return;
+            }
+            localStorage.setItem(CLOUD_URL_KEY, inputVal);
+            const ok = await pullFromCloud(true);
+            if (ok) {
+                setTimeout(() => toggleCloudBox(true), 600);
+            }
+        }
+
+        async function pullFromCloud(uploadIfEmpty = false) {
+            const url = getCloudUrl();
+            if (!url) return false;
+
+            setCloudStatus('Загрузка...', '#f59f00', true);
+            try {
+                const res = await fetch(url + '?t=' + Date.now());
+                const cloudData = await res.json();
+
+                if (cloudData && cloudData.periodsData) {
+                    appState = normalizeCalendarRules(cloudData);
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                    updateCarouselUI();
+                    switchPeriod(appState.currentPeriod || 'day', false);
+                    setCloudStatus('Синхронизировано ✓', '#2ecc71', true);
+                    return true;
+                } else if (uploadIfEmpty) {
+                    await pushToCloudNow();
+                    return true;
+                } else {
+                    setCloudStatus('Нет данных', '#868e96', true);
+                    return true;
+                }
+            } catch (err) {
+                setCloudStatus('Ошибка ссылки', '#e03131', true);
+                return false;
+            }
+        }
+
+        function schedulePushToCloud() {
+            const url = getCloudUrl();
+            if (!url) return;
+
+            setCloudStatus('Сохранение...', '#f59f00', true);
+            clearTimeout(syncTimeout);
+            syncTimeout = setTimeout(pushToCloudNow, 700);
+        }
+
+        async function pushToCloudNow() {
+            const url = getCloudUrl();
+            if (!url) return;
+
+            try {
+                await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(appState)
+                });
+                setCloudStatus('Сохранено ✓', '#2ecc71', true);
+            } catch (err) {
+                setCloudStatus('Ошибка сохранения', '#e03131', true);
+            }
+        }
+
+        /* --- Дуговая карусель + 3D эффект наклона в стиле Steam --- */
+        const stage = document.getElementById('carousel-stage');
+        const dotsContainer = document.getElementById('slider-dots');
+
+        function attachSteamTilt(cardEl, innerEl, glareEl, index) {
+            cardEl.addEventListener('mousemove', (e) => {
+                const rect = cardEl.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+
+                const normX = (x / rect.width) * 2 - 1;
+                const normY = (y / rect.height) * 2 - 1;
+
+                const isActive = (index === appState.currentSlide);
+                const maxDeg = isActive ? 16 : 9;
+                const scaleAmt = isActive ? 1.09 : 1.05;
+
+                const rotateY = normX * maxDeg;
+                const rotateX = -normY * maxDeg;
+
+                innerEl.classList.add('is-tilting');
+                innerEl.style.transform = `scale(${scaleAmt}) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg)`;
+
+                const glareX = ((x / rect.width) * 100).toFixed(1);
+                const glareY = ((y / rect.height) * 100).toFixed(1);
+                glareEl.style.background = `radial-gradient(circle at ${glareX}% ${glareY}%, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0.14) 42%, rgba(255,255,255,0) 70%)`;
+            });
+
+            cardEl.addEventListener('mouseleave', () => {
+                resetCardTilt(innerEl);
+            });
+        }
+
+        function resetCardTilt(innerEl) {
+            innerEl.classList.remove('is-tilting');
+            innerEl.style.transform = '';
+        }
+
+        function initCarousel() {
+            stage.innerHTML = '';
+            dotsContainer.innerHTML = '';
+
+            hamsterCardsData.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = 'carousel-card';
+                card.onclick = () => {
+                    if (index !== appState.currentSlide) goToSlide(index);
+                };
+
+                const inner = document.createElement('div');
+                inner.className = 'card-tilt-inner';
+
+                if (item.image) {
+                    const img = document.createElement('img');
+                    img.src = item.image;
+                    img.alt = item.title || `Хомяк ${index + 1}`;
+                    inner.appendChild(img);
+                } else {
+                    const art = document.createElement('div');
+                    art.className = 'hamster-card-art';
+                    art.style.background = `linear-gradient(135deg, ${item.bg1}, ${item.bg2})`;
+                    art.innerHTML = `<span class="hamster-emoji">${item.emoji}</span><span class="hamster-name">${item.title}</span>`;
+                    inner.appendChild(art);
+                }
+
+                const glare = document.createElement('div');
+                glare.className = 'card-glare';
+
+                inner.appendChild(glare);
+                card.appendChild(inner);
+                stage.appendChild(card);
+
+                attachSteamTilt(card, inner, glare, index);
+
+                const dot = document.createElement('div');
+                dot.className = 'dot';
+                dot.onclick = () => goToSlide(index);
+                dotsContainer.appendChild(dot);
+            });
+
+            const wrapper = document.getElementById('carousel-wrapper');
+            wrapper.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                if (e.deltaY > 0) changeSlide(1);
+                else if (e.deltaY < 0) changeSlide(-1);
+            }, { passive: false });
+
+            updateCarouselUI();
+        }
+
+        function updateCarouselUI() {
+            const cards = stage.querySelectorAll('.carousel-card');
+            const dots = dotsContainer.querySelectorAll('.dot');
+            const total = cards.length;
+
+            cards.forEach((card, index) => {
+                const inner = card.querySelector('.card-tilt-inner');
+                if (inner) resetCardTilt(inner);
+
+                let diff = (index - appState.currentSlide) % total;
+                if (diff < 0) diff += total;
+                if (diff > total / 2) diff -= total;
+
+                card.className = 'carousel-card';
+                if (diff === 0) card.classList.add('pos-0');
+                else if (diff === -1) card.classList.add('pos-up-1');
+                else if (diff === 1) card.classList.add('pos-down-1');
+                else if (diff === -2) card.classList.add('pos-up-2');
+                else if (diff === 2) card.classList.add('pos-down-2');
+                else if (diff === -3) card.classList.add('pos-up-3');
+                else if (diff === 3) card.classList.add('pos-down-3');
+                else card.classList.add('pos-hidden');
+            });
+
+            dots.forEach((dot, idx) => {
+                dot.classList.toggle('active', idx === appState.currentSlide);
+            });
+        }
+
+        function changeSlide(direction) {
+            const total = hamsterCardsData.length;
+            appState.currentSlide = (appState.currentSlide + direction + total) % total;
+            updateCarouselUI();
+            saveState(true);
+        }
+
+        function goToSlide(index) {
+            appState.currentSlide = index;
+            updateCarouselUI();
+            saveState(true);
+        }
+
+        /* --- Огонек ударного режима: загорается по набору дневной нормы баллов --- */
+        function updateStreakFlame(shouldSave = true) {
+            const today = getLocalDateStr();
+            const dayData = appState.periodsData.day;
+            const badge = document.getElementById('streak-badge');
+            const countEl = document.getElementById('streak-count');
+
+            const dayScore = dayData.tasks.reduce((sum, task) => {
+                return task.completed ? sum + task.points : sum;
+            }, 0);
+
+            const goalReached = dayData.goal > 0 && dayScore >= dayData.goal;
+
+            if (goalReached) {
+                let totalStreak = appState.streak.baseCount;
+                if (appState.streak.lastCompletedDate !== today) {
+                    totalStreak = appState.streak.baseCount + 1;
+                    appState.streak.baseCount = totalStreak;
+                    appState.streak.lastCompletedDate = today;
+                }
+
+                badge.classList.add('lit');
+                countEl.textContent = totalStreak;
+            } else {
+                if (appState.streak.lastCompletedDate === today) {
+                    appState.streak.baseCount = Math.max(0, appState.streak.baseCount - 1);
+                    if (appState.streak.baseCount > 0) {
+                        const yesterday = new Date();
+                        yesterday.setDate(yesterday.getDate() - 1);
+                        appState.streak.lastCompletedDate = getLocalDateStr(yesterday);
+                    } else {
+                        appState.streak.lastCompletedDate = null;
+                    }
+                }
+
+                badge.classList.remove('lit');
+                countEl.textContent = appState.streak.baseCount;
+            }
+
+            if (shouldSave) saveState(true);
+        }
+
+        /* --- Задания и вкладки --- */
+        function switchPeriod(period, shouldSave = false) {
+            lockGoalEdit();
+            appState.currentPeriod = period;
+
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('tab-' + period).classList.add('active');
+
+            const data = appState.periodsData[period];
+            document.getElementById('period-label').textContent = data.label;
+            document.getElementById('max-score-input').value = data.goal;
+            document.getElementById('goal-display-text').textContent = data.goal;
+
+            renderTasks(shouldSave);
+        }
+
+        function renderTasks(shouldSave = true) {
+            const list = document.getElementById('tasks-list');
+            list.innerHTML = '';
+
+            const tasks = appState.periodsData[appState.currentPeriod].tasks;
+
+            tasks.forEach((task, index) => {
+                const card = document.createElement('div');
+                card.className = 'task-card' + (task.completed ? ' completed' : '');
+                card.onclick = () => toggleTask(index);
+
+                const titleSpan = document.createElement('span');
+                titleSpan.className = 'task-title';
+                titleSpan.textContent = task.title;
+
+                const actionsDiv = document.createElement('div');
+                actionsDiv.className = 'task-actions';
+
+                const rewardSpan = document.createElement('span');
+                rewardSpan.className = 'task-reward';
+                rewardSpan.textContent = `+${task.points} баллов`;
+
+                const delBtn = document.createElement('button');
+                delBtn.className = 'delete-btn';
+                delBtn.title = 'Удалить';
+                delBtn.textContent = '✕';
+                delBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    deleteTask(index);
+                };
+
+                actionsDiv.appendChild(rewardSpan);
+                actionsDiv.appendChild(delBtn);
+                card.appendChild(titleSpan);
+                card.appendChild(actionsDiv);
+                list.appendChild(card);
+            });
+
+            updateProgress();
+            updateStreakFlame(shouldSave);
+        }
+
+        function updateProgress() {
+            const data = appState.periodsData[appState.currentPeriod];
+            const currentScore = data.tasks.reduce((sum, task) => {
+                return task.completed ? sum + task.points : sum;
+            }, 0);
+
+            document.getElementById('current-score').textContent = currentScore;
+
+            let percentage = 0;
+            if (data.goal > 0) {
+                percentage = Math.min((currentScore / data.goal) * 100, 100);
+            }
+            document.getElementById('progress-fill').style.width = percentage + '%';
+        }
+
+        function changeGoal(val) {
+            const parsed = parseInt(val) || 0;
+            appState.periodsData[appState.currentPeriod].goal = parsed;
+            document.getElementById('goal-display-text').textContent = parsed;
+            fitGoalEditInput();
+            updateProgress();
+            updateStreakFlame(true);
+        }
+
+        function toggleTask(index) {
+            const task = appState.periodsData[appState.currentPeriod].tasks[index];
+            task.completed = !task.completed;
+            renderTasks(true);
+        }
+
+        function deleteTask(index) {
+            appState.periodsData[appState.currentPeriod].tasks.splice(index, 1);
+            renderTasks(true);
+        }
+
+        function addNewTask() {
+            const titleInput = document.getElementById('task-input');
+            const pointsInput = document.getElementById('points-input');
+
+            const title = titleInput.value.trim();
+            const points = parseInt(pointsInput.value);
+
+            if (!title) {
+                alert('Пожалуйста, напишите текст задания!');
+                return;
+            }
+            if (isNaN(points) || points <= 0) {
+                alert('Укажите количество баллов больше нуля!');
+                return;
+            }
+
+            appState.periodsData[appState.currentPeriod].tasks.push({
+                title: title,
+                points: points,
+                completed: false
+            });
+
+            titleInput.value = '';
+            renderTasks(true);
+        }
+
+        function handleEnter(event) {
+            if (event.key === 'Enter') {
+                addNewTask();
+            }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && getCloudUrl()) {
+                pullFromCloud(false);
+            }
+        });
+
+        // Инициализация
+        initCarousel();
+        switchPeriod(appState.currentPeriod || 'day', false);
+
+        const savedUrl = getCloudUrl();
+        if (savedUrl) {
+            document.getElementById('cloud-url-input').value = savedUrl;
+            pullFromCloud(false);
+        }
+    </script>
+
+</body>
+</html>
