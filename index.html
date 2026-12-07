@@ -1252,9 +1252,9 @@
                     changeSlide(e.deltaY > 0 ? 1 : -1);
                 } else {
                     carouselPhysics.wheelAccum += e.deltaY;
-                    if (Math.abs(carouselPhysics.wheelAccum) >= 35) {
+                    if (Math.abs(carouselPhysics.wheelAccum) >= 75) {
                         const dir = carouselPhysics.wheelAccum > 0 ? 1 : -1;
-                        carouselPhysics.wheelAccum -= dir * 35;
+                        carouselPhysics.wheelAccum -= dir * 75;
                         changeSlide(dir);
                     }
                 }
@@ -1343,18 +1343,18 @@
             if (p.mode === 'spin') {
                 const timeSinceInput = now - p.lastStepTime;
                 if (timeSinceInput < 120) {
-                    const accelRate = 5.5;
+                    const accelRate = 6.5;
                     p.vel += (p.driveVel - p.vel) * (1 - Math.exp(-accelRate * dt));
                 } else {
                     p.driveVel = 0;
-                    const friction = 2.35;
+                    const friction = 1.45;
                     p.vel *= Math.exp(-friction * dt);
 
-                    if (Math.abs(p.vel) < 1.2) {
-                        const omega = 9.0;
-                        if (p.vel > 0.05) {
+                    if (Math.abs(p.vel) < 0.85) {
+                        const omega = 7.0;
+                        if (p.vel > 0.04) {
                             p.snapTarget = Math.ceil(p.pos + p.vel / omega);
-                        } else if (p.vel < -0.05) {
+                        } else if (p.vel < -0.04) {
                             p.snapTarget = Math.floor(p.pos + p.vel / omega);
                         } else {
                             p.snapTarget = Math.round(p.pos);
@@ -1364,14 +1364,14 @@
                 }
                 p.pos += p.vel * dt;
             } else if (p.mode === 'snap') {
-                const stiffness = 81;
-                const damping = 18;
+                const stiffness = 49;
+                const damping = 14;
                 const diff = p.snapTarget - p.pos;
                 const accel = stiffness * diff - damping * p.vel;
                 p.vel += accel * dt;
                 p.pos += p.vel * dt;
 
-                if (Math.abs(p.snapTarget - p.pos) < 0.002 && Math.abs(p.vel) < 0.01) {
+                if (Math.abs(p.snapTarget - p.pos) < 0.002 && Math.abs(p.vel) < 0.008) {
                     p.pos = getWrappedIndex(p.snapTarget);
                     p.snapTarget = p.pos;
                     p.vel = 0;
@@ -1395,28 +1395,28 @@
             const p = carouselPhysics;
             const now = performance.now();
             const dtInput = now - p.lastStepTime;
-            const isRapidSameDir = (direction === p.lastStepDir) && (dtInput < 280);
+            const isRapidSameDir = (direction === p.lastStepDir) && (dtInput < 190);
 
             if (isRapidSameDir) {
                 p.stepStreak += 1;
             } else {
                 p.stepStreak = 1;
                 if (direction !== p.lastStepDir && p.mode === 'spin') {
-                    p.driveVel = direction * 3.6;
+                    p.driveVel = direction * 4.5;
                 }
             }
 
             p.lastStepTime = now;
             p.lastStepDir = direction;
 
-            const MAX_DRIVE_VEL = 15.0;
+            const MAX_DRIVE_VEL = 34.0;
 
-            if (p.stepStreak >= 2 || (p.mode === 'spin' && direction === p.lastStepDir) || Math.abs(p.vel) >= 2.2) {
+            if (p.stepStreak >= 3 || (p.mode === 'spin' && direction === p.lastStepDir) || Math.abs(p.vel) >= 3.2) {
                 p.mode = 'spin';
-                if (Math.abs(p.driveVel) < 3.6 || Math.sign(p.driveVel) !== direction) {
-                    p.driveVel = direction * Math.max(Math.abs(p.vel) + 1.4, 3.8);
+                if (Math.abs(p.driveVel) < 4.5 || Math.sign(p.driveVel) !== direction) {
+                    p.driveVel = direction * Math.max(Math.abs(p.vel) + 2.0, 5.5);
                 } else {
-                    p.driveVel = Math.max(-MAX_DRIVE_VEL, Math.min(MAX_DRIVE_VEL, p.driveVel + direction * 1.15));
+                    p.driveVel = Math.max(-MAX_DRIVE_VEL, Math.min(MAX_DRIVE_VEL, p.driveVel + direction * 2.2));
                 }
             } else {
                 const base = (p.mode === 'snap') ? p.snapTarget : Math.round(p.pos);
