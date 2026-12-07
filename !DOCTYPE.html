@@ -426,12 +426,18 @@
         .arrow-btn:hover { border-color: #2ecc71; color: #2ecc71; transform: scale(1.08); }
         .arrow-btn:active { transform: scale(0.95); }
 
- /* Точки-индикаторы справа с изгибом по дуге */
-   ...
-   .dot:nth-child(1), .dot:nth-child(7) { transform: translateX(-5px); }
-   .dot:nth-child(2), .dot:nth-child(6) { transform: translateX(-2px); }
-   .dot:nth-child(3), .dot:nth-child(5) { transform: translateX(0px); }
-   .dot:nth-child(4) { transform: translateX(1px); }
+        /* Точки-индикаторы справа — ровная вертикальная полоска */
+        .slider-dots {
+            position: absolute;
+            right: 4px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 11;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
         }
         .dot {
             width: 8px;
@@ -439,18 +445,13 @@
             border-radius: 50%;
             background-color: #dee2e6;
             cursor: pointer;
-            transition: all 0.3s ease;
+            flex-shrink: 0;
+            transition: background-color 0.3s ease, box-shadow 0.3s ease;
         }
-        .dot:nth-child(1), .dot:nth-child(7) { transform: translateX(-5px); }
-        .dot:nth-child(2), .dot:nth-child(6) { transform: translateX(-2px); }
-        .dot:nth-child(3), .dot:nth-child(5) { transform: translateX(0px); }
-        .dot:nth-child(4) { transform: translateX(1px); }
 
         .dot.active {
             background-color: #2ecc71;
-            height: 20px;
-            width: 8px;
-            border-radius: 4px;
+            box-shadow: 0 0 0 2px rgba(46, 204, 113, 0.25);
         }
 
         /* Шкала прогресса и счетчик */
@@ -783,8 +784,8 @@
                         <button class="arrow-btn up" onclick="changeSlide(-1)" title="Предыдущая карточка">&#9650;</button>
                         <div class="carousel-stage" id="carousel-stage"></div>
                         <button class="arrow-btn down" onclick="changeSlide(1)" title="Следующая карточка">&#9660;</button>
+                        <div class="slider-dots" id="slider-dots"></div>
                     </div>
-                    <div class="slider-dots" id="slider-dots"></div>
                 </div>
 
                 <div class="progress-section">
