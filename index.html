@@ -426,7 +426,7 @@
         .arrow-btn:hover { border-color: #2ecc71; color: #2ecc71; transform: scale(1.08); }
         .arrow-btn:active { transform: scale(0.95); }
 
-        /* Точки-индикаторы справа с изгибом по дуге */
+        /* Точки-индикаторы справа по вертикали */
         .slider-dots {
             display: flex;
             flex-direction: column;
@@ -443,21 +443,13 @@
             border-radius: 50%;
             background-color: #dee2e6;
             cursor: pointer;
-            transition: all 0.3s ease;
+            transition: background-color 0.25s ease;
         }
         .dot:hover:not(.active) {
             background-color: #adb5bd;
         }
-        .dot:nth-child(1), .dot:nth-child(7) { transform: translateX(-5px); }
-        .dot:nth-child(2), .dot:nth-child(6) { transform: translateX(-2px); }
-        .dot:nth-child(3), .dot:nth-child(5) { transform: translateX(0px); }
-        .dot:nth-child(4) { transform: translateX(1px); }
-
         .dot.active {
             background-color: #2ecc71;
-            height: 20px;
-            width: 8px;
-            border-radius: 4px;
         }
 
         /* Шкала прогресса и счетчик */
@@ -734,7 +726,6 @@
             .arrow-btn { width: 28px; height: 28px; font-size: 11px; left: calc(50% + 6px); }
             .slider-dots { gap: 7px; padding: 4px; }
             .dot { width: 7px; height: 7px; }
-            .dot.active { width: 7px; height: 16px; }
             .progress-section { padding: 10px 12px; }
             .progress-header { margin-bottom: 6px; font-size: 13.5px; }
             .right-panel { padding: 12px; border-radius: 18px; gap: 10px; }
