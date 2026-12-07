@@ -384,6 +384,38 @@
         .arrow-btn:hover { border-color: #2ecc71; color: #2ecc71; transform: translateX(-50%) scale(1.08); }
         .arrow-btn:active { transform: translateX(-50%) scale(0.95); }
 
+        /* Боковая колонка справа от карточек: день недели + точки */
+        .carousel-side {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            flex-shrink: 0;
+            z-index: 120;
+        }
+        .carousel-weekday {
+            width: 52px;
+            height: 42px;
+            border-radius: 13px;
+            background-color: #e8f8f0;
+            border: 2px solid #2ecc71;
+            color: #1d8348;
+            font-family: inherit;
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+            text-align: center;
+            padding: 0;
+            outline: none;
+            cursor: text;
+            transition: box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+        .carousel-weekday:focus {
+            background-color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.22);
+        }
+
         /* Точки-индикаторы справа по вертикали */
         .slider-dots {
             display: flex;
@@ -391,9 +423,8 @@
             align-items: center;
             justify-content: center;
             gap: 10px;
-            padding: 8px 6px;
+            padding: 4px 6px;
             flex-shrink: 0;
-            z-index: 120;
         }
         .dot {
             width: 8px;
@@ -676,6 +707,8 @@
             .hamster-name { font-size: 17px; }
             .card-tilt-inner { border-radius: 18px; }
             .arrow-btn { width: 28px; height: 28px; font-size: 11px; left: 50%; }
+            .carousel-side { gap: 8px; }
+            .carousel-weekday { width: 38px; height: 30px; font-size: 15px; border-radius: 10px; }
             .slider-dots { gap: 7px; padding: 4px; }
             .dot { width: 7px; height: 7px; }
             .progress-section { padding: 10px 12px; }
@@ -737,7 +770,19 @@
                         <div class="carousel-stage" id="carousel-stage"></div>
                         <button class="arrow-btn down" id="arrow-down-btn" title="Следующая карточка">&#9660;</button>
                     </div>
-                    <div class="slider-dots" id="slider-dots"></div>
+                    <div class="carousel-side">
+                        <input
+                            type="text"
+                            class="carousel-weekday"
+                            id="carousel-weekday"
+                            value="пн"
+                            maxlength="2"
+                            autocomplete="off"
+                            spellcheck="false"
+                            title="Введите день недели (пн–вс)"
+                        >
+                        <div class="slider-dots" id="slider-dots"></div>
+                    </div>
                 </div>
 
                 <div class="progress-section">
@@ -1070,6 +1115,8 @@
         /* --- Дуговая карусель с инерцией + 3D эффект наклона в стиле Steam --- */
         const stage = document.getElementById('carousel-stage');
         const dotsContainer = document.getElementById('slider-dots');
+        const weekdayEl = document.getElementById('carousel-weekday');
+        const WEEKDAYS_SHORT = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
 
         const CAROUSEL_ARC_DESKTOP = [
             { d: 0.0, x: 0, y: 0,   scale: 1.00, rot: 0, opacity: 1.00 },
@@ -1279,6 +1326,52 @@
             }, { passive: false });
 
             window.addEventListener('resize', renderCarouselFrame);
+
+            if (weekdayEl) {
+                weekdayEl.addEventListener('focus', () => {
+                    weekdayEl.select();
+                });
+
+                weekdayEl.addEventListener('input', () => {
+                    if (weekdayEl.value.length > 2) {
+                        weekdayEl.value = weekdayEl.value.slice(0, 2);
+                    }
+                    const val = weekdayEl.value.trim().toLowerCase();
+                    if (val.length === 2) {
+                        const targetIdx = WEEKDAYS_SHORT.indexOf(val);
+                        if (targetIdx !== -1) {
+                            weekdayEl.value = WEEKDAYS_SHORT[targetIdx];
+                            weekdayEl.blur();
+                            goToSlideTopToBottom(targetIdx);
+                        }
+                    }
+                });
+
+                weekdayEl.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        const val = weekdayEl.value.trim().toLowerCase();
+                        const targetIdx = WEEKDAYS_SHORT.indexOf(val);
+                        if (targetIdx !== -1) {
+                            weekdayEl.value = WEEKDAYS_SHORT[targetIdx];
+                            goToSlideTopToBottom(targetIdx);
+                        } else {
+                            weekdayEl.value = WEEKDAYS_SHORT[appState.currentSlide] || '';
+                        }
+                        weekdayEl.blur();
+                    } else if (e.key === 'Escape') {
+                        weekdayEl.value = WEEKDAYS_SHORT[appState.currentSlide] || '';
+                        weekdayEl.blur();
+                    }
+                });
+
+                weekdayEl.addEventListener('blur', () => {
+                    const val = weekdayEl.value.trim().toLowerCase();
+                    if (WEEKDAYS_SHORT.indexOf(val) === -1) {
+                        weekdayEl.value = WEEKDAYS_SHORT[appState.currentSlide] || '';
+                    }
+                });
+            }
+
             updateCarouselUI();
         }
 
@@ -1322,6 +1415,9 @@
             dots.forEach((dot, idx) => {
                 dot.classList.toggle('active', idx === activeIndex);
             });
+            if (weekdayEl && document.activeElement !== weekdayEl) {
+                weekdayEl.value = WEEKDAYS_SHORT[activeIndex] || '';
+            }
         }
 
         function updateCarouselUI() {
@@ -1454,6 +1550,21 @@
                 kickSnapVelocity(p.snapTarget - p.pos);
             }
 
+            startCarouselLoop();
+        }
+
+        function goToSlideTopToBottom(index) {
+            const total = hamsterCardsData.length;
+            const target = getWrappedIndex(index, total);
+            const curMod = getWrappedIndex(Math.round(carouselPhysics.pos), total);
+            const steps = (target - curMod + total) % total;
+            if (steps === 0) return;
+
+            carouselPhysics.stepStreak = 0;
+            carouselPhysics.driveVel = 0;
+            carouselPhysics.snapTarget = Math.round(carouselPhysics.pos) + steps;
+            carouselPhysics.mode = 'snap';
+            kickSnapVelocity(carouselPhysics.snapTarget - carouselPhysics.pos);
             startCarouselLoop();
         }
 
