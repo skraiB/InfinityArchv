@@ -274,9 +274,9 @@
             position: absolute;
             width: 225px;
             height: 225px;
-            transition: transform 0.48s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.45s ease;
             cursor: pointer;
             perspective: 850px;
+            will-change: transform, opacity;
         }
 
         /* Внутренняя 3D-оболочка в стиле Steam */
@@ -348,11 +348,8 @@
             opacity: 1;
         }
 
-        /* Позиции карточек по дуге */
+        /* Активная карточка по центру */
         .carousel-card.pos-0 {
-            transform: translate(36px, 0) scale(1);
-            z-index: 6;
-            opacity: 1;
             cursor: grab;
         }
         .carousel-card.pos-0 .card-tilt-inner {
@@ -362,50 +359,10 @@
             box-shadow: 0 26px 46px rgba(0, 0, 0, 0.26);
         }
 
-        .carousel-card.pos-up-1 {
-            transform: translate(-18px, -84px) scale(0.76) rotate(-4deg);
-            z-index: 4;
-            opacity: 0.94;
-        }
-        .carousel-card.pos-down-1 {
-            transform: translate(-18px, 84px) scale(0.76) rotate(4deg);
-            z-index: 4;
-            opacity: 0.94;
-        }
-
-        .carousel-card.pos-up-2 {
-            transform: translate(-68px, -142px) scale(0.56) rotate(-8deg);
-            z-index: 3;
-            opacity: 0.78;
-        }
-        .carousel-card.pos-down-2 {
-            transform: translate(-68px, 142px) scale(0.56) rotate(8deg);
-            z-index: 3;
-            opacity: 0.78;
-        }
-
-        .carousel-card.pos-up-3 {
-            transform: translate(-112px, -182px) scale(0.40) rotate(-12deg);
-            z-index: 2;
-            opacity: 0.52;
-        }
-        .carousel-card.pos-down-3 {
-            transform: translate(-112px, 182px) scale(0.40) rotate(12deg);
-            z-index: 2;
-            opacity: 0.52;
-        }
-
-        .carousel-card.pos-hidden {
-            transform: translate(-135px, 0) scale(0.25);
-            z-index: 1;
-            opacity: 0;
-            pointer-events: none;
-        }
-
         /* Кнопки стрелок сверху и снизу */
         .arrow-btn {
             position: absolute;
-            z-index: 10;
+            z-index: 120;
             left: calc(50% + 18px);
             width: 36px;
             height: 36px;
@@ -435,7 +392,7 @@
             gap: 10px;
             padding: 8px 6px;
             flex-shrink: 0;
-            z-index: 12;
+            z-index: 120;
         }
         .dot {
             width: 8px;
@@ -717,12 +674,6 @@
             .hamster-emoji { font-size: 56px; }
             .hamster-name { font-size: 15px; }
             .card-tilt-inner { border-radius: 18px; }
-            .carousel-card.pos-0 { transform: translate(20px, 0) scale(1); }
-            .carousel-card.pos-up-1 { transform: translate(-14px, -48px) scale(0.76) rotate(-4deg); }
-            .carousel-card.pos-down-1 { transform: translate(-14px, 48px) scale(0.76) rotate(4deg); }
-            .carousel-card.pos-up-2 { transform: translate(-45px, -80px) scale(0.56) rotate(-8deg); }
-            .carousel-card.pos-down-2 { transform: translate(-45px, 80px) scale(0.56) rotate(8deg); }
-            .carousel-card.pos-up-3, .carousel-card.pos-down-3 { opacity: 0; pointer-events: none; }
             .arrow-btn { width: 28px; height: 28px; font-size: 11px; left: calc(50% + 6px); }
             .slider-dots { gap: 7px; padding: 4px; }
             .dot { width: 7px; height: 7px; }
@@ -781,9 +732,9 @@
             <div class="left-panel">
                 <div class="carousel-section">
                     <div class="carousel-wrapper" id="carousel-wrapper">
-                        <button class="arrow-btn up" onclick="changeSlide(-1)" title="Предыдущая карточка">&#9650;</button>
+                        <button class="arrow-btn up" id="arrow-up-btn" title="Предыдущая карточка">&#9650;</button>
                         <div class="carousel-stage" id="carousel-stage"></div>
-                        <button class="arrow-btn down" onclick="changeSlide(1)" title="Следующая карточка">&#9660;</button>
+                        <button class="arrow-btn down" id="arrow-down-btn" title="Следующая карточка">&#9660;</button>
                     </div>
                     <div class="slider-dots" id="slider-dots"></div>
                 </div>
@@ -1097,12 +1048,78 @@
             }
         }
 
-        /* --- Дуговая карусель + 3D эффект наклона в стиле Steam --- */
+        /* --- Дуговая карусель с инерцией + 3D эффект наклона в стиле Steam --- */
         const stage = document.getElementById('carousel-stage');
         const dotsContainer = document.getElementById('slider-dots');
 
+        const CAROUSEL_ARC_DESKTOP = [
+            { d: 0.0, x: 36,   y: 0,   scale: 1.00, rot: 0,  opacity: 1.00 },
+            { d: 1.0, x: -18,  y: 84,  scale: 0.76, rot: 4,  opacity: 0.94 },
+            { d: 2.0, x: -68,  y: 142, scale: 0.56, rot: 8,  opacity: 0.78 },
+            { d: 3.0, x: -112, y: 182, scale: 0.40, rot: 12, opacity: 0.52 },
+            { d: 3.5, x: -135, y: 202, scale: 0.25, rot: 14, opacity: 0.00 }
+        ];
+
+        const CAROUSEL_ARC_MOBILE = [
+            { d: 0.0, x: 20,  y: 0,   scale: 1.00, rot: 0,  opacity: 1.00 },
+            { d: 1.0, x: -14, y: 48,  scale: 0.76, rot: 4,  opacity: 0.94 },
+            { d: 2.0, x: -45, y: 80,  scale: 0.56, rot: 8,  opacity: 0.78 },
+            { d: 3.0, x: -70, y: 102, scale: 0.40, rot: 12, opacity: 0.00 },
+            { d: 3.5, x: -82, y: 112, scale: 0.25, rot: 14, opacity: 0.00 }
+        ];
+
+        const carouselPhysics = {
+            pos: 0,
+            vel: 0,
+            driveVel: 0,
+            mode: 'idle',
+            snapTarget: 0,
+            lastFrameTime: 0,
+            rafId: null,
+            lastStepTime: 0,
+            lastStepDir: 0,
+            stepStreak: 0,
+            wheelAccum: 0,
+            lastWheelTime: 0
+        };
+
+        function getWrappedIndex(rawIndex, total = hamsterCardsData.length) {
+            return ((rawIndex % total) + total) % total;
+        }
+
+        function getArcTransform(diff, isMobile) {
+            const table = isMobile ? CAROUSEL_ARC_MOBILE : CAROUSEL_ARC_DESKTOP;
+            const absDiff = Math.abs(diff);
+            const sign = diff < 0 ? -1 : 1;
+
+            let a = table[table.length - 1];
+            let b = a;
+            let t = 0;
+
+            for (let i = 0; i < table.length - 1; i++) {
+                if (absDiff <= table[i + 1].d) {
+                    a = table[i];
+                    b = table[i + 1];
+                    const span = b.d - a.d;
+                    t = span > 0 ? (absDiff - a.d) / span : 0;
+                    break;
+                }
+            }
+
+            return {
+                x: a.x + (b.x - a.x) * t,
+                y: sign * (a.y + (b.y - a.y) * t),
+                scale: a.scale + (b.scale - a.scale) * t,
+                rot: sign * (a.rot + (b.rot - a.rot) * t),
+                opacity: a.opacity + (b.opacity - a.opacity) * t,
+                zIndex: Math.max(1, Math.round(100 - absDiff * 25))
+            };
+        }
+
         function attachSteamTilt(cardEl, innerEl, glareEl, index) {
             cardEl.addEventListener('mousemove', (e) => {
+                if (carouselPhysics.mode === 'spin' || Math.abs(carouselPhysics.vel) > 0.35) return;
+
                 const rect = cardEl.getBoundingClientRect();
                 const x = e.clientX - rect.left;
                 const y = e.clientY - rect.top;
@@ -1135,6 +1152,44 @@
             innerEl.style.transform = '';
         }
 
+        function attachArrowHold(btn, direction) {
+            if (!btn) return;
+            let holdDelay = null;
+            let holdInterval = null;
+            let didHold = false;
+
+            const stopHold = () => {
+                clearTimeout(holdDelay);
+                clearInterval(holdInterval);
+                holdDelay = null;
+                holdInterval = null;
+            };
+
+            btn.addEventListener('pointerdown', (e) => {
+                if (e.button !== 0) return;
+                didHold = false;
+                stopHold();
+                holdDelay = setTimeout(() => {
+                    didHold = true;
+                    changeSlide(direction);
+                    holdInterval = setInterval(() => changeSlide(direction), 90);
+                }, 260);
+            });
+
+            btn.addEventListener('pointerup', stopHold);
+            btn.addEventListener('pointerleave', stopHold);
+            btn.addEventListener('pointercancel', stopHold);
+
+            btn.onclick = (e) => {
+                if (didHold) {
+                    didHold = false;
+                    e.preventDefault();
+                    return;
+                }
+                changeSlide(direction);
+            };
+        }
+
         function initCarousel() {
             stage.innerHTML = '';
             dotsContainer.innerHTML = '';
@@ -1143,7 +1198,8 @@
                 const card = document.createElement('div');
                 card.className = 'carousel-card';
                 card.onclick = () => {
-                    if (index !== appState.currentSlide) goToSlide(index);
+                    const activeIdx = getWrappedIndex(Math.round(carouselPhysics.pos));
+                    if (index !== activeIdx) goToSlide(index);
                 };
 
                 const inner = document.createElement('div');
@@ -1177,61 +1233,213 @@
                 dotsContainer.appendChild(dot);
             });
 
+            attachArrowHold(document.getElementById('arrow-up-btn'), -1);
+            attachArrowHold(document.getElementById('arrow-down-btn'), 1);
+
             const wrapper = document.getElementById('carousel-wrapper');
             wrapper.addEventListener('wheel', (e) => {
                 e.preventDefault();
-                if (e.deltaY > 0) changeSlide(1);
-                else if (e.deltaY < 0) changeSlide(-1);
+                if (e.deltaY === 0) return;
+
+                const now = performance.now();
+                if (now - carouselPhysics.lastWheelTime > 220 || Math.sign(e.deltaY) !== Math.sign(carouselPhysics.wheelAccum)) {
+                    carouselPhysics.wheelAccum = 0;
+                }
+                carouselPhysics.lastWheelTime = now;
+
+                if (Math.abs(e.deltaY) >= 40) {
+                    carouselPhysics.wheelAccum = 0;
+                    changeSlide(e.deltaY > 0 ? 1 : -1);
+                } else {
+                    carouselPhysics.wheelAccum += e.deltaY;
+                    if (Math.abs(carouselPhysics.wheelAccum) >= 35) {
+                        const dir = carouselPhysics.wheelAccum > 0 ? 1 : -1;
+                        carouselPhysics.wheelAccum -= dir * 35;
+                        changeSlide(dir);
+                    }
+                }
             }, { passive: false });
 
+            window.addEventListener('resize', renderCarouselFrame);
             updateCarouselUI();
         }
 
-        function updateCarouselUI() {
+        function renderCarouselFrame() {
             const cards = stage.querySelectorAll('.carousel-card');
             const dots = dotsContainer.querySelectorAll('.dot');
             const total = cards.length;
             if (!total) return;
 
-            let current = Number.isInteger(appState.currentSlide) ? appState.currentSlide : 0;
-            current = ((current % total) + total) % total;
-            appState.currentSlide = current;
+            const isMobile = window.innerWidth <= 860;
+            const normPos = ((carouselPhysics.pos % total) + total) % total;
+            const activeIndex = getWrappedIndex(Math.round(carouselPhysics.pos), total);
+            const isMovingFast = carouselPhysics.mode === 'spin' || Math.abs(carouselPhysics.vel) > 0.35;
+
+            if (activeIndex !== appState.currentSlide) {
+                appState.currentSlide = activeIndex;
+            }
 
             cards.forEach((card, index) => {
-                const inner = card.querySelector('.card-tilt-inner');
-                if (inner) resetCardTilt(inner);
-
-                let diff = (index - appState.currentSlide) % total;
-                if (diff < 0) diff += total;
+                let diff = index - normPos;
                 if (diff > total / 2) diff -= total;
+                if (diff < -total / 2) diff += total;
 
-                card.className = 'carousel-card';
-                if (diff === 0) card.classList.add('pos-0');
-                else if (diff === -1) card.classList.add('pos-up-1');
-                else if (diff === 1) card.classList.add('pos-down-1');
-                else if (diff === -2) card.classList.add('pos-up-2');
-                else if (diff === 2) card.classList.add('pos-down-2');
-                else if (diff === -3) card.classList.add('pos-up-3');
-                else if (diff === 3) card.classList.add('pos-down-3');
-                else card.classList.add('pos-hidden');
+                const absDiff = Math.abs(diff);
+                const pose = getArcTransform(diff, isMobile);
+
+                card.style.transform = `translate(${pose.x.toFixed(2)}px, ${pose.y.toFixed(2)}px) scale(${pose.scale.toFixed(4)}) rotate(${pose.rot.toFixed(2)}deg)`;
+                card.style.opacity = pose.opacity.toFixed(3);
+                card.style.zIndex = pose.zIndex;
+                card.style.pointerEvents = pose.opacity <= 0.02 ? 'none' : 'auto';
+                card.classList.toggle('pos-0', absDiff < 0.45);
+
+                if (isMovingFast) {
+                    const inner = card.querySelector('.card-tilt-inner');
+                    if (inner && inner.classList.contains('is-tilting')) {
+                        resetCardTilt(inner);
+                    }
+                }
             });
 
             dots.forEach((dot, idx) => {
-                dot.classList.toggle('active', idx === appState.currentSlide);
+                dot.classList.toggle('active', idx === activeIndex);
             });
         }
 
-        function changeSlide(direction) {
+        function updateCarouselUI() {
             const total = hamsterCardsData.length;
-            appState.currentSlide = (appState.currentSlide + direction + total) % total;
-            updateCarouselUI();
-            saveState(true);
+            if (!total) return;
+
+            let current = Number.isInteger(appState.currentSlide) ? appState.currentSlide : 0;
+            current = getWrappedIndex(current, total);
+            appState.currentSlide = current;
+
+            if (carouselPhysics.rafId !== null) {
+                cancelAnimationFrame(carouselPhysics.rafId);
+                carouselPhysics.rafId = null;
+            }
+            carouselPhysics.pos = current;
+            carouselPhysics.snapTarget = current;
+            carouselPhysics.vel = 0;
+            carouselPhysics.driveVel = 0;
+            carouselPhysics.mode = 'idle';
+
+            renderCarouselFrame();
+        }
+
+        function startCarouselLoop() {
+            if (carouselPhysics.rafId !== null) return;
+            carouselPhysics.lastFrameTime = performance.now();
+            carouselPhysics.rafId = requestAnimationFrame(stepCarouselAnimation);
+        }
+
+        function stepCarouselAnimation(now) {
+            const rawDt = (now - carouselPhysics.lastFrameTime) / 1000;
+            carouselPhysics.lastFrameTime = now;
+            const dt = Math.min(Math.max(rawDt, 0.001), 0.04);
+
+            const p = carouselPhysics;
+
+            if (p.mode === 'spin') {
+                const timeSinceInput = now - p.lastStepTime;
+                if (timeSinceInput < 120) {
+                    const accelRate = 5.5;
+                    p.vel += (p.driveVel - p.vel) * (1 - Math.exp(-accelRate * dt));
+                } else {
+                    p.driveVel = 0;
+                    const friction = 2.35;
+                    p.vel *= Math.exp(-friction * dt);
+
+                    if (Math.abs(p.vel) < 1.2) {
+                        const omega = 9.0;
+                        if (p.vel > 0.05) {
+                            p.snapTarget = Math.ceil(p.pos + p.vel / omega);
+                        } else if (p.vel < -0.05) {
+                            p.snapTarget = Math.floor(p.pos + p.vel / omega);
+                        } else {
+                            p.snapTarget = Math.round(p.pos);
+                        }
+                        p.mode = 'snap';
+                    }
+                }
+                p.pos += p.vel * dt;
+            } else if (p.mode === 'snap') {
+                const stiffness = 81;
+                const damping = 18;
+                const diff = p.snapTarget - p.pos;
+                const accel = stiffness * diff - damping * p.vel;
+                p.vel += accel * dt;
+                p.pos += p.vel * dt;
+
+                if (Math.abs(p.snapTarget - p.pos) < 0.002 && Math.abs(p.vel) < 0.01) {
+                    p.pos = getWrappedIndex(p.snapTarget);
+                    p.snapTarget = p.pos;
+                    p.vel = 0;
+                    p.driveVel = 0;
+                    p.mode = 'idle';
+                    p.rafId = null;
+                    renderCarouselFrame();
+                    saveState(true);
+                    return;
+                }
+            } else {
+                p.rafId = null;
+                return;
+            }
+
+            renderCarouselFrame();
+            p.rafId = requestAnimationFrame(stepCarouselAnimation);
+        }
+
+        function changeSlide(direction) {
+            const p = carouselPhysics;
+            const now = performance.now();
+            const dtInput = now - p.lastStepTime;
+            const isRapidSameDir = (direction === p.lastStepDir) && (dtInput < 280);
+
+            if (isRapidSameDir) {
+                p.stepStreak += 1;
+            } else {
+                p.stepStreak = 1;
+                if (direction !== p.lastStepDir && p.mode === 'spin') {
+                    p.driveVel = direction * 3.6;
+                }
+            }
+
+            p.lastStepTime = now;
+            p.lastStepDir = direction;
+
+            const MAX_DRIVE_VEL = 15.0;
+
+            if (p.stepStreak >= 2 || (p.mode === 'spin' && direction === p.lastStepDir) || Math.abs(p.vel) >= 2.2) {
+                p.mode = 'spin';
+                if (Math.abs(p.driveVel) < 3.6 || Math.sign(p.driveVel) !== direction) {
+                    p.driveVel = direction * Math.max(Math.abs(p.vel) + 1.4, 3.8);
+                } else {
+                    p.driveVel = Math.max(-MAX_DRIVE_VEL, Math.min(MAX_DRIVE_VEL, p.driveVel + direction * 1.15));
+                }
+            } else {
+                const base = (p.mode === 'snap') ? p.snapTarget : Math.round(p.pos);
+                p.snapTarget = base + direction;
+                p.driveVel = 0;
+                p.mode = 'snap';
+            }
+
+            startCarouselLoop();
         }
 
         function goToSlide(index) {
-            appState.currentSlide = index;
-            updateCarouselUI();
-            saveState(true);
+            const total = hamsterCardsData.length;
+            const target = getWrappedIndex(index, total);
+            const curMod = getWrappedIndex(Math.round(carouselPhysics.pos), total);
+            let diff = (target - curMod + total) % total;
+            if (diff > total / 2) diff -= total;
+
+            carouselPhysics.stepStreak = 0;
+            carouselPhysics.driveVel = 0;
+            carouselPhysics.snapTarget = Math.round(carouselPhysics.pos) + diff;
+            carouselPhysics.mode = 'snap';
+            startCarouselLoop();
         }
 
         /* --- Огонек ударного режима: загорается по набору дневной нормы баллов --- */
