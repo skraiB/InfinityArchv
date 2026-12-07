@@ -26,7 +26,7 @@
             width: 100%;
             max-width: 1100px;
             height: 100%;
-            max-height: 700px;
+            max-height: 840px;
             display: flex;
             flex-direction: column;
             gap: 16px;
@@ -252,7 +252,7 @@
             position: relative;
             flex: 1;
             height: 100%;
-            max-height: 460px;
+            max-height: 640px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -272,8 +272,8 @@
         /* Позиционный контейнер карточки (вертикальная карусель) */
         .carousel-card {
             position: absolute;
-            width: 255px;
-            height: 255px;
+            width: 295px;
+            height: 295px;
             cursor: pointer;
             perspective: 850px;
             will-change: transform, opacity;
@@ -310,12 +310,12 @@
             pointer-events: none;
         }
         .hamster-emoji {
-            font-size: 104px;
+            font-size: 118px;
             line-height: 1;
             filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.1));
         }
         .hamster-name {
-            font-size: 22px;
+            font-size: 24px;
             font-weight: 800;
             color: #343a40;
             letter-spacing: -0.2px;
@@ -670,10 +670,10 @@
                 gap: 10px;
             }
             .left-panel { padding: 12px; gap: 10px; border-radius: 18px; }
-            .carousel-wrapper { height: 225px; }
-            .carousel-card { width: 160px; height: 160px; }
-            .hamster-emoji { font-size: 64px; }
-            .hamster-name { font-size: 16px; }
+            .carousel-wrapper { height: 280px; }
+            .carousel-card { width: 185px; height: 185px; }
+            .hamster-emoji { font-size: 72px; }
+            .hamster-name { font-size: 17px; }
             .card-tilt-inner { border-radius: 18px; }
             .arrow-btn { width: 28px; height: 28px; font-size: 11px; left: 50%; }
             .slider-dots { gap: 7px; padding: 4px; }
@@ -1055,18 +1055,18 @@
 
         const CAROUSEL_ARC_DESKTOP = [
             { d: 0.0, x: 0, y: 0,   scale: 1.00, rot: 0, opacity: 1.00 },
-            { d: 1.0, x: 0, y: 96,  scale: 0.76, rot: 0, opacity: 0.94 },
-            { d: 2.0, x: 0, y: 158, scale: 0.56, rot: 0, opacity: 0.76 },
-            { d: 3.0, x: 0, y: 198, scale: 0.40, rot: 0, opacity: 0.42 },
-            { d: 3.5, x: 0, y: 216, scale: 0.25, rot: 0, opacity: 0.00 }
+            { d: 1.0, x: 0, y: 130, scale: 0.66, rot: 0, opacity: 0.88 },
+            { d: 2.0, x: 0, y: 198, scale: 0.40, rot: 0, opacity: 0.72 },
+            { d: 3.0, x: 0, y: 236, scale: 0.22, rot: 0, opacity: 0.55 },
+            { d: 3.5, x: 0, y: 256, scale: 0.12, rot: 0, opacity: 0.00 }
         ];
 
         const CAROUSEL_ARC_MOBILE = [
             { d: 0.0, x: 0, y: 0,   scale: 1.00, rot: 0, opacity: 1.00 },
-            { d: 1.0, x: 0, y: 52,  scale: 0.76, rot: 0, opacity: 0.94 },
-            { d: 2.0, x: 0, y: 84,  scale: 0.56, rot: 0, opacity: 0.72 },
-            { d: 3.0, x: 0, y: 106, scale: 0.40, rot: 0, opacity: 0.00 },
-            { d: 3.5, x: 0, y: 116, scale: 0.25, rot: 0, opacity: 0.00 }
+            { d: 1.0, x: 0, y: 74,  scale: 0.66, rot: 0, opacity: 0.88 },
+            { d: 2.0, x: 0, y: 112, scale: 0.40, rot: 0, opacity: 0.72 },
+            { d: 3.0, x: 0, y: 134, scale: 0.22, rot: 0, opacity: 0.55 },
+            { d: 3.5, x: 0, y: 144, scale: 0.12, rot: 0, opacity: 0.00 }
         ];
 
         const carouselPhysics = {
@@ -1157,7 +1157,6 @@
             if (!btn) return;
             let holdDelay = null;
             let holdInterval = null;
-            let didHold = false;
 
             const stopHold = () => {
                 clearTimeout(holdDelay);
@@ -1168,27 +1167,23 @@
 
             btn.addEventListener('pointerdown', (e) => {
                 if (e.button !== 0) return;
-                didHold = false;
                 stopHold();
+                changeSlide(direction);
                 holdDelay = setTimeout(() => {
-                    didHold = true;
                     changeSlide(direction);
                     holdInterval = setInterval(() => changeSlide(direction), 90);
-                }, 260);
+                }, 220);
             });
 
             btn.addEventListener('pointerup', stopHold);
             btn.addEventListener('pointerleave', stopHold);
             btn.addEventListener('pointercancel', stopHold);
-
-            btn.onclick = (e) => {
-                if (didHold) {
-                    didHold = false;
+            btn.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    return;
+                    changeSlide(direction);
                 }
-                changeSlide(direction);
-            };
+            });
         }
 
         function initCarousel() {
@@ -1198,10 +1193,11 @@
             hamsterCardsData.forEach((item, index) => {
                 const card = document.createElement('div');
                 card.className = 'carousel-card';
-                card.onclick = () => {
+                card.addEventListener('pointerdown', (e) => {
+                    if (e.button !== 0) return;
                     const activeIdx = getWrappedIndex(Math.round(carouselPhysics.pos));
                     if (index !== activeIdx) goToSlide(index);
-                };
+                });
 
                 const inner = document.createElement('div');
                 inner.className = 'card-tilt-inner';
@@ -1230,7 +1226,10 @@
 
                 const dot = document.createElement('div');
                 dot.className = 'dot';
-                dot.onclick = () => goToSlide(index);
+                dot.addEventListener('pointerdown', (e) => {
+                    if (e.button !== 0) return;
+                    goToSlide(index);
+                });
                 dotsContainer.appendChild(dot);
             });
 
@@ -1328,10 +1327,20 @@
             renderCarouselFrame();
         }
 
+        function kickSnapVelocity(diff) {
+            const omega = 7.5;
+            const rawKick = 0.72 * omega * diff;
+            const kick = Math.max(-14.0, Math.min(14.0, rawKick));
+            if (Math.sign(carouselPhysics.vel) !== Math.sign(diff) || Math.abs(carouselPhysics.vel) < Math.abs(kick)) {
+                carouselPhysics.vel = kick;
+            }
+        }
+
         function startCarouselLoop() {
             if (carouselPhysics.rafId !== null) return;
-            carouselPhysics.lastFrameTime = performance.now();
-            carouselPhysics.rafId = requestAnimationFrame(stepCarouselAnimation);
+            const now = performance.now();
+            carouselPhysics.lastFrameTime = now - 12;
+            stepCarouselAnimation(now);
         }
 
         function stepCarouselAnimation(now) {
@@ -1352,7 +1361,7 @@
                     p.vel *= Math.exp(-friction * dt);
 
                     if (Math.abs(p.vel) < 0.55) {
-                        const omega = 6.0;
+                        const omega = 7.5;
                         if (p.vel > 0.03) {
                             p.snapTarget = Math.ceil(p.pos + p.vel / omega);
                         } else if (p.vel < -0.03) {
@@ -1365,8 +1374,8 @@
                 }
                 p.pos += p.vel * dt;
             } else if (p.mode === 'snap') {
-                const stiffness = 36;
-                const damping = 12;
+                const stiffness = 56.25;
+                const damping = 15;
                 const diff = p.snapTarget - p.pos;
                 const accel = stiffness * diff - damping * p.vel;
                 p.vel += accel * dt;
@@ -1424,6 +1433,7 @@
                 p.snapTarget = base + direction;
                 p.driveVel = 0;
                 p.mode = 'snap';
+                kickSnapVelocity(p.snapTarget - p.pos);
             }
 
             startCarouselLoop();
@@ -1440,6 +1450,7 @@
             carouselPhysics.driveVel = 0;
             carouselPhysics.snapTarget = Math.round(carouselPhysics.pos) + diff;
             carouselPhysics.mode = 'snap';
+            kickSnapVelocity(carouselPhysics.snapTarget - carouselPhysics.pos);
             startCarouselLoop();
         }
 
