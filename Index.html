@@ -426,12 +426,16 @@
         .arrow-btn:hover { border-color: #2ecc71; color: #2ecc71; transform: scale(1.08); }
         .arrow-btn:active { transform: scale(0.95); }
 
- /* Точки-индикаторы справа с изгибом по дуге */
-   ...
-   .dot:nth-child(1), .dot:nth-child(7) { transform: translateX(-5px); }
-   .dot:nth-child(2), .dot:nth-child(6) { transform: translateX(-2px); }
-   .dot:nth-child(3), .dot:nth-child(5) { transform: translateX(0px); }
-   .dot:nth-child(4) { transform: translateX(1px); }
+        /* Точки-индикаторы справа с изгибом по дуге */
+        .slider-dots {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 8px 6px;
+            flex-shrink: 0;
+            z-index: 12;
         }
         .dot {
             width: 8px;
@@ -440,6 +444,9 @@
             background-color: #dee2e6;
             cursor: pointer;
             transition: all 0.3s ease;
+        }
+        .dot:hover:not(.active) {
+            background-color: #adb5bd;
         }
         .dot:nth-child(1), .dot:nth-child(7) { transform: translateX(-5px); }
         .dot:nth-child(2), .dot:nth-child(6) { transform: translateX(-2px); }
@@ -725,6 +732,9 @@
             .carousel-card.pos-down-2 { transform: translate(-45px, 80px) scale(0.56) rotate(8deg); }
             .carousel-card.pos-up-3, .carousel-card.pos-down-3 { opacity: 0; pointer-events: none; }
             .arrow-btn { width: 28px; height: 28px; font-size: 11px; left: calc(50% + 6px); }
+            .slider-dots { gap: 7px; padding: 4px; }
+            .dot { width: 7px; height: 7px; }
+            .dot.active { width: 7px; height: 16px; }
             .progress-section { padding: 10px 12px; }
             .progress-header { margin-bottom: 6px; font-size: 13.5px; }
             .right-panel { padding: 12px; border-radius: 18px; gap: 10px; }
@@ -1190,6 +1200,11 @@
             const cards = stage.querySelectorAll('.carousel-card');
             const dots = dotsContainer.querySelectorAll('.dot');
             const total = cards.length;
+            if (!total) return;
+
+            let current = Number.isInteger(appState.currentSlide) ? appState.currentSlide : 0;
+            current = ((current % total) + total) % total;
+            appState.currentSlide = current;
 
             cards.forEach((card, index) => {
                 const inner = card.querySelector('.card-tilt-inner');
