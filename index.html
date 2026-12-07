@@ -861,6 +861,24 @@
             }
         }
 
+        document.addEventListener('pointerdown', (e) => {
+            const box = document.getElementById('cloud-box');
+            const btn = document.getElementById('gear-btn');
+            if (!box || !box.classList.contains('open')) return;
+            if (!box.contains(e.target) && (!btn || !btn.contains(e.target))) {
+                toggleCloudBox(true);
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const box = document.getElementById('cloud-box');
+                if (box && box.classList.contains('open')) {
+                    toggleCloudBox(true);
+                }
+            }
+        });
+
         /* --- Календарные даты --- */
         function getLocalDateStr(dateObj = new Date()) {
             const y = dateObj.getFullYear();
