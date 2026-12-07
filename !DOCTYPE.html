@@ -426,13 +426,12 @@
         .arrow-btn:hover { border-color: #2ecc71; color: #2ecc71; transform: scale(1.08); }
         .arrow-btn:active { transform: scale(0.95); }
 
-        /* Точки-индикаторы справа с изгибом по дуге */
-        .slider-dots {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 7px;
-            padding-right: 4px;
+ /* Точки-индикаторы справа с изгибом по дуге */
+   ...
+   .dot:nth-child(1), .dot:nth-child(7) { transform: translateX(-5px); }
+   .dot:nth-child(2), .dot:nth-child(6) { transform: translateX(-2px); }
+   .dot:nth-child(3), .dot:nth-child(5) { transform: translateX(0px); }
+   .dot:nth-child(4) { transform: translateX(1px); }
         }
         .dot {
             width: 8px;
