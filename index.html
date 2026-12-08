@@ -700,6 +700,21 @@
             white-space: nowrap;
         }
         .task-card.completed .task-reward { background: #2ecc71; color: #ffffff; }
+        .task-card.is-dragging {
+            position: fixed;
+            z-index: 1000;
+            pointer-events: none;
+            box-shadow: 0 14px 30px rgba(0, 0, 0, 0.16);
+            transform: scale(1.025);
+            transition: none;
+            opacity: 0.96;
+        }
+        .task-placeholder {
+            border: 2px dashed #adb5bd;
+            border-radius: 14px;
+            background: rgba(241, 243, 245, 0.7);
+            flex-shrink: 0;
+        }
         .delete-btn {
             background: transparent;
             border: none;
@@ -1744,16 +1759,17 @@
             }
 
             const tasks = getCurrentPeriodData().tasks;
-            const orderedTasks = tasks
-                .map((task, index) => ({ task, index }))
-                .sort((a, b) => Number(Boolean(b.task.isWeekly)) - Number(Boolean(a.task.isWeekly)));
 
-            orderedTasks.forEach(({ task, index }) => {
+            tasks.forEach((task, index) => {
                 const card = document.createElement('div');
                 card.className = 'task-card'
                     + (task.isWeekly ? ' weekly-task' : '')
                     + (task.completed ? ' completed' : '');
-                card.onclick = () => toggleTask(index);
+                card.onclick = () => {
+                    if (suppressTaskClick) return;
+                    toggleTask(index);
+                };
+                card.addEventListener('pointerdown', (e) => startTaskDrag(e, card, index));
 
                 const titleSpan = document.createElement('span');
                 titleSpan.className = 'task-title';
@@ -1851,9 +1867,140 @@
             updateStreakFlame(true);
         }
 
+        let taskDragState = null;
+        let suppressTaskClick = false;
+
+        function startTaskDrag(e, card, index) {
+            if (e.button !== 0) return;
+            if (e.target.closest('.delete-btn')) return;
+
+            taskDragState = {
+                card,
+                fromIndex: index,
+                startX: e.clientX,
+                startY: e.clientY,
+                rect: card.getBoundingClientRect(),
+                active: false,
+                placeholder: null
+            };
+        }
+
+        document.addEventListener('pointermove', (e) => {
+            if (!taskDragState) return;
+            const list = document.getElementById('tasks-list');
+            const d = taskDragState;
+
+            if (!d.active) {
+                if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 6) return;
+                d.active = true;
+
+                const placeholder = document.createElement('div');
+                placeholder.className = 'task-placeholder';
+                placeholder.style.height = d.rect.height + 'px';
+                d.placeholder = placeholder;
+
+                list.insertBefore(placeholder, d.card);
+                document.body.appendChild(d.card);
+
+                d.card.classList.add('is-dragging');
+                d.card.style.left = d.rect.left + 'px';
+                d.card.style.top = d.rect.top + 'px';
+                d.card.style.width = d.rect.width + 'px';
+                d.card.style.height = d.rect.height + 'px';
+            }
+
+            const deltaY = e.clientY - d.startY;
+            d.card.style.top = (d.rect.top + deltaY) + 'px';
+
+            const listRect = list.getBoundingClientRect();
+            if (e.clientY < listRect.top + 36) {
+                list.scrollTop -= 8;
+            } else if (e.clientY > listRect.bottom - 36) {
+                list.scrollTop += 8;
+            }
+
+            const dragCenterY = d.rect.top + deltaY + d.rect.height / 2;
+            const siblings = Array.from(list.querySelectorAll('.task-card'));
+            let insertTarget = null;
+            for (const sib of siblings) {
+                const sRect = sib.getBoundingClientRect();
+                if (dragCenterY < sRect.top + sRect.height / 2) {
+                    insertTarget = sib;
+                    break;
+                }
+            }
+            if (insertTarget) {
+                if (d.placeholder.nextSibling !== insertTarget) {
+                    list.insertBefore(d.placeholder, insertTarget);
+                }
+            } else if (d.placeholder.nextSibling !== null) {
+                list.appendChild(d.placeholder);
+            }
+        });
+
+        function finishTaskDrag() {
+            if (!taskDragState) return;
+            const d = taskDragState;
+            taskDragState = null;
+            if (!d.active) return;
+
+            const list = document.getElementById('tasks-list');
+            let toIndex = 0;
+            for (const child of list.children) {
+                if (child === d.placeholder) break;
+                if (child.classList.contains('task-card')) toIndex++;
+            }
+
+            d.card.remove();
+            d.placeholder.remove();
+
+            const tasks = getCurrentPeriodData().tasks;
+            const [moved] = tasks.splice(d.fromIndex, 1);
+            const completedCount = tasks.filter(t => t.completed).length;
+
+            if (moved.completed) {
+                toIndex = Math.max(0, Math.min(toIndex, completedCount));
+            } else {
+                toIndex = Math.max(completedCount, Math.min(toIndex, tasks.length));
+            }
+
+            tasks.splice(toIndex, 0, moved);
+            if (moved.isWeekly && !moved.completed) {
+                moved.demoted = tasks.slice(0, toIndex).some(t => !t.completed && !t.isWeekly);
+            }
+
+            const changed = d.fromIndex !== toIndex;
+
+            suppressTaskClick = true;
+            setTimeout(() => { suppressTaskClick = false; }, 0);
+            renderTasks(changed);
+        }
+
+        document.addEventListener('pointerup', finishTaskDrag);
+        document.addEventListener('pointercancel', finishTaskDrag);
+
         function toggleTask(index) {
-            const task = getCurrentPeriodData().tasks[index];
+            const tasks = getCurrentPeriodData().tasks;
+            const [task] = tasks.splice(index, 1);
             task.completed = !task.completed;
+
+            if (task.completed) {
+                tasks.unshift(task);
+            } else if (task.isWeekly && task.demoted) {
+                tasks.push(task);
+            } else {
+                let insertIdx = 0;
+                while (insertIdx < tasks.length && tasks[insertIdx].completed) {
+                    insertIdx++;
+                }
+                if (!task.isWeekly) {
+                    while (insertIdx < tasks.length && tasks[insertIdx].isWeekly && !tasks[insertIdx].demoted) {
+                        insertIdx++;
+                    }
+                }
+                tasks.splice(insertIdx, 0, task);
+            }
+
             renderTasks(true);
         }
 
@@ -1879,19 +2026,36 @@
             }
 
             if (appState.currentPeriod === 'week') {
-                appState.periodsData.week.tasks.push({
+                const weekTasks = appState.periodsData.week.tasks;
+                let weekInsertIdx = 0;
+                while (weekInsertIdx < weekTasks.length && weekTasks[weekInsertIdx].completed) {
+                    weekInsertIdx++;
+                }
+                while (weekInsertIdx < weekTasks.length && weekTasks[weekInsertIdx].isWeekly) {
+                    weekInsertIdx++;
+                }
+                weekTasks.splice(weekInsertIdx, 0, {
                     title: title,
                     points: points,
                     completed: false,
                     isWeekly: true
                 });
+
                 appState.dailyCards.forEach(dayData => {
-                    dayData.tasks.push({
+                    const newTask = {
                         title: title,
                         points: points,
                         completed: false,
                         isWeekly: true
-                    });
+                    };
+                    let insertIdx = 0;
+                    while (insertIdx < dayData.tasks.length && dayData.tasks[insertIdx].completed) {
+                        insertIdx++;
+                    }
+                    while (insertIdx < dayData.tasks.length && dayData.tasks[insertIdx].isWeekly && !dayData.tasks[insertIdx].demoted) {
+                        insertIdx++;
+                    }
+                    dayData.tasks.splice(insertIdx, 0, newTask);
                 });
             } else {
                 getCurrentPeriodData().tasks.push({
