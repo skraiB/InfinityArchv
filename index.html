@@ -951,21 +951,27 @@
             { bg1: '#d3f9d8', bg2: '#8ce99a', emoji: '🍀', title: 'Лаки' }
         ];
 
+        const defaultDayTemplate = {
+            goal: 30,
+            tasks: [
+                { title: 'Налить свежую воду в поилку', points: 10, completed: false },
+                { title: 'Покормить хомяка семечками', points: 10, completed: false },
+                { title: 'Погладить пушистые щечки', points: 10, completed: false }
+            ]
+        };
+
         const defaultState = {
             updatedAt: 0,
             currentSlide: 0,
             currentPeriod: 'day',
             lastOpenDate: getLocalDateStr(),
             streak: { baseCount: 0, lastCompletedDate: null },
+            dailyCards: hamsterCardsData.map(() => structuredClone(defaultDayTemplate)),
             periodsData: {
                 day: {
                     label: 'Баллы дня',
                     goal: 30,
-                    tasks: [
-                        { title: 'Налить свежую воду в поилку', points: 10, completed: false },
-                        { title: 'Покормить хомяка семечками', points: 10, completed: false },
-                        { title: 'Погладить пушистые щечки', points: 10, completed: false }
-                    ]
+                    tasks: structuredClone(defaultDayTemplate.tasks)
                 },
                 week: {
                     label: 'Баллы недели',
@@ -988,12 +994,30 @@
             }
         };
 
-        function normalizeCalendarRules(stateObj) {
-            const today = getLocalDateStr();
-            if (stateObj.lastOpenDate !== today) {
-                stateObj.periodsData.day.tasks.forEach(t => t.completed = false);
-                stateObj.lastOpenDate = today;
+        function ensureDailyCards(stateObj) {
+            const total = hamsterCardsData.length;
+            if (!Array.isArray(stateObj.dailyCards) || stateObj.dailyCards.length !== total) {
+                const legacyDay = stateObj.periodsData && stateObj.periodsData.day;
+                const slideIdx = Number.isInteger(stateObj.currentSlide)
+                    ? ((stateObj.currentSlide % total) + total) % total
+                    : 0;
+                stateObj.dailyCards = Array.from({ length: total }, (_, idx) => {
+                    if (idx === slideIdx && legacyDay && Array.isArray(legacyDay.tasks)) {
+                        return {
+                            goal: typeof legacyDay.goal === 'number' ? legacyDay.goal : defaultDayTemplate.goal,
+                            tasks: structuredClone(legacyDay.tasks)
+                        };
+                    }
+                    return structuredClone(defaultDayTemplate);
+                });
             }
+            return stateObj;
+        }
+
+        function normalizeCalendarRules(stateObj) {
+            ensureDailyCards(stateObj);
+            const today = getLocalDateStr();
+            stateObj.lastOpenDate = today;
             if (stateObj.streak && stateObj.streak.lastCompletedDate) {
                 const gap = diffInDays(stateObj.streak.lastCompletedDate, today);
                 if (gap > 1 || gap < 0) {
@@ -1002,6 +1026,20 @@
                 }
             }
             return stateObj;
+        }
+
+        function getDayData(index = appState.currentSlide) {
+            const total = hamsterCardsData.length;
+            const raw = Number.isInteger(index) ? index : 0;
+            const idx = ((raw % total) + total) % total;
+            return appState.dailyCards[idx];
+        }
+
+        function getCurrentPeriodData() {
+            if (appState.currentPeriod === 'day') {
+                return getDayData(appState.currentSlide);
+            }
+            return appState.periodsData[appState.currentPeriod];
         }
 
         let appState = loadLocalState();
@@ -1388,6 +1426,13 @@
 
             if (activeIndex !== appState.currentSlide) {
                 appState.currentSlide = activeIndex;
+                if (appState.currentPeriod === 'day') {
+                    lockGoalEdit();
+                    const dayData = getDayData(activeIndex);
+                    document.getElementById('max-score-input').value = dayData.goal;
+                    document.getElementById('goal-display-text').textContent = dayData.goal;
+                    renderTasks(false);
+                }
             }
 
             cards.forEach((card, index) => {
@@ -1586,15 +1631,15 @@
         /* --- Огонек ударного режима: загорается по набору дневной нормы баллов --- */
         function updateStreakFlame(shouldSave = true) {
             const today = getLocalDateStr();
-            const dayData = appState.periodsData.day;
             const badge = document.getElementById('streak-badge');
             const countEl = document.getElementById('streak-count');
 
-            const dayScore = dayData.tasks.reduce((sum, task) => {
-                return task.completed ? sum + task.points : sum;
-            }, 0);
-
-            const goalReached = dayData.goal > 0 && dayScore >= dayData.goal;
+            const goalReached = appState.dailyCards.some(dayData => {
+                const dayScore = dayData.tasks.reduce((sum, task) => {
+                    return task.completed ? sum + task.points : sum;
+                }, 0);
+                return dayData.goal > 0 && dayScore >= dayData.goal;
+            });
 
             if (goalReached) {
                 let totalStreak = appState.streak.baseCount;
@@ -1633,8 +1678,9 @@
             document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
             document.getElementById('tab-' + period).classList.add('active');
 
-            const data = appState.periodsData[period];
-            document.getElementById('period-label').textContent = data.label;
+            const labelData = appState.periodsData[period];
+            const data = getCurrentPeriodData();
+            document.getElementById('period-label').textContent = labelData.label;
             document.getElementById('max-score-input').value = data.goal;
             document.getElementById('goal-display-text').textContent = data.goal;
 
@@ -1645,7 +1691,7 @@
             const list = document.getElementById('tasks-list');
             list.innerHTML = '';
 
-            const tasks = appState.periodsData[appState.currentPeriod].tasks;
+            const tasks = getCurrentPeriodData().tasks;
 
             tasks.forEach((task, index) => {
                 const card = document.createElement('div');
@@ -1684,7 +1730,7 @@
         }
 
         function updateProgress() {
-            const data = appState.periodsData[appState.currentPeriod];
+            const data = getCurrentPeriodData();
             const currentScore = data.tasks.reduce((sum, task) => {
                 return task.completed ? sum + task.points : sum;
             }, 0);
@@ -1700,7 +1746,7 @@
 
         function changeGoal(val) {
             const parsed = parseInt(val) || 0;
-            appState.periodsData[appState.currentPeriod].goal = parsed;
+            getCurrentPeriodData().goal = parsed;
             document.getElementById('goal-display-text').textContent = parsed;
             fitGoalEditInput();
             updateProgress();
@@ -1708,13 +1754,13 @@
         }
 
         function toggleTask(index) {
-            const task = appState.periodsData[appState.currentPeriod].tasks[index];
+            const task = getCurrentPeriodData().tasks[index];
             task.completed = !task.completed;
             renderTasks(true);
         }
 
         function deleteTask(index) {
-            appState.periodsData[appState.currentPeriod].tasks.splice(index, 1);
+            getCurrentPeriodData().tasks.splice(index, 1);
             renderTasks(true);
         }
 
@@ -1734,7 +1780,7 @@
                 return;
             }
 
-            appState.periodsData[appState.currentPeriod].tasks.push({
+            getCurrentPeriodData().tasks.push({
                 title: title,
                 points: points,
                 completed: false
