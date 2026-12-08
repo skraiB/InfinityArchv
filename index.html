@@ -383,9 +383,15 @@
         .arrow-btn.down { bottom: 2px; }
         .arrow-btn:hover { border-color: #2ecc71; color: #2ecc71; transform: translateX(-50%) scale(1.08); }
         .arrow-btn:active { transform: translateX(-50%) scale(0.95); }
+        .left-panel.week-fan-mode .arrow-btn {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateX(-50%) scale(0.82);
+        }
 
         /* Боковая колонка справа от карточек: день недели + точки */
         .carousel-side {
+            width: 52px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -393,6 +399,14 @@
             gap: 12px;
             flex-shrink: 0;
             z-index: 120;
+            transition: opacity 0.25s ease, transform 0.25s ease, width 0.28s ease;
+        }
+        .left-panel.week-fan-mode .carousel-side {
+            width: 0;
+            opacity: 0;
+            pointer-events: none;
+            overflow: hidden;
+            transform: translateX(8px) scale(0.9);
         }
         .carousel-weekday {
             width: 52px;
@@ -1224,6 +1238,11 @@
             driveVel: 0,
             mode: 'idle',
             snapTarget: 0,
+            fanProgress: 0,
+            fanTarget: 0,
+            weekOrder: [0, 1, 2, 3, 4, 5, 6],
+            weekCurrentPoses: null,
+            weekSwapActive: false,
             lastFrameTime: 0,
             rafId: null,
             lastStepTime: 0,
@@ -1233,8 +1252,63 @@
             lastWheelTime: 0
         };
 
+        function isCarouselLocked() {
+            return appState.currentPeriod === 'week' || carouselPhysics.fanTarget === 1;
+        }
+
         function getWrappedIndex(rawIndex, total = hamsterCardsData.length) {
             return ((rawIndex % total) + total) % total;
+        }
+
+        function getWeekSlotPose(slotIndex, isMobile) {
+            const stepY = isMobile ? 16 : 44;
+            return {
+                x: 0,
+                y: (slotIndex - 3) * stepY,
+                scale: 1.00,
+                rot: 0,
+                opacity: 1.0,
+                zIndex: 10 + slotIndex
+            };
+        }
+
+        function getWeekStackTransform(cardIndex, isMobile) {
+            if (carouselPhysics.weekSwapActive && carouselPhysics.weekCurrentPoses && carouselPhysics.weekCurrentPoses[cardIndex]) {
+                return carouselPhysics.weekCurrentPoses[cardIndex];
+            }
+            const slotIndex = carouselPhysics.weekOrder.indexOf(cardIndex);
+            return getWeekSlotPose(slotIndex === -1 ? cardIndex : slotIndex, isMobile);
+        }
+
+        function swapWeekBottomCard(clickedCardIndex) {
+            const p = carouselPhysics;
+            const bottomSlot = p.weekOrder.length - 1;
+            const slotIdx = p.weekOrder.indexOf(clickedCardIndex);
+            if (slotIdx === -1 || slotIdx === bottomSlot) return;
+
+            const isMobile = window.innerWidth <= 860;
+            if (!p.weekCurrentPoses) {
+                p.weekCurrentPoses = hamsterCardsData.map((_, i) => {
+                    const s = p.weekOrder.indexOf(i);
+                    return { ...getWeekSlotPose(s, isMobile) };
+                });
+            }
+
+            const prevBottomCard = p.weekOrder[bottomSlot];
+            p.weekOrder[bottomSlot] = clickedCardIndex;
+            p.weekOrder[slotIdx] = prevBottomCard;
+
+            // Выбранная карта плавно выходит на передний нижний слой, а прежняя уходит в её слот
+            p.weekCurrentPoses[clickedCardIndex].zIndex = 24;
+            p.weekCurrentPoses[prevBottomCard].zIndex = 10 + slotIdx;
+
+            p.pos = clickedCardIndex;
+            p.snapTarget = clickedCardIndex;
+            appState.currentSlide = clickedCardIndex;
+
+            p.weekSwapActive = true;
+            startCarouselLoop();
+            saveState(true);
         }
 
         function getArcTransform(diff, isMobile) {
@@ -1268,7 +1342,8 @@
 
         function attachSteamTilt(cardEl, innerEl, glareEl, index) {
             cardEl.addEventListener('mousemove', (e) => {
-                if (carouselPhysics.mode === 'spin' || Math.abs(carouselPhysics.vel) > 0.35) return;
+                const isTransitioning = carouselPhysics.fanProgress > 0.05 && carouselPhysics.fanProgress < 0.95;
+                if (isTransitioning || carouselPhysics.mode === 'spin' || Math.abs(carouselPhysics.vel) > 0.35) return;
 
                 const rect = cardEl.getBoundingClientRect();
                 const x = e.clientX - rect.left;
@@ -1277,15 +1352,17 @@
                 const normX = (x / rect.width) * 2 - 1;
                 const normY = (y / rect.height) * 2 - 1;
 
-                const isActive = (index === appState.currentSlide);
-                const maxDeg = isActive ? 16 : 9;
-                const scaleAmt = isActive ? 1.09 : 1.05;
+                const inWeek = carouselPhysics.fanProgress >= 0.95;
+                const isActive = !inWeek && (index === appState.currentSlide);
+                const maxDeg = isActive ? 16 : 11;
+                const scaleAmt = inWeek ? 1.04 : (isActive ? 1.09 : 1.05);
 
                 const rotateY = normX * maxDeg;
                 const rotateX = -normY * maxDeg;
 
+                const liftY = inWeek ? 'translateY(-10px) ' : '';
                 innerEl.classList.add('is-tilting');
-                innerEl.style.transform = `scale(${scaleAmt}) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg)`;
+                innerEl.style.transform = `${liftY}scale(${scaleAmt}) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg)`;
 
                 const glareX = ((x / rect.width) * 100).toFixed(1);
                 const glareY = ((y / rect.height) * 100).toFixed(1);
@@ -1344,6 +1421,10 @@
                 card.className = 'carousel-card';
                 card.addEventListener('pointerdown', (e) => {
                     if (e.button !== 0) return;
+                    if (isCarouselLocked()) {
+                        swapWeekBottomCard(index);
+                        return;
+                    }
                     const activeIdx = getWrappedIndex(Math.round(carouselPhysics.pos));
                     if (index !== activeIdx) goToSlide(index);
                 });
@@ -1387,6 +1468,7 @@
 
             const wrapper = document.getElementById('carousel-wrapper');
             wrapper.addEventListener('wheel', (e) => {
+                if (isCarouselLocked()) return;
                 e.preventDefault();
                 if (e.deltaY === 0) return;
 
@@ -1481,21 +1563,37 @@
                 }
             }
 
+            const fanT = carouselPhysics.fanProgress;
+            const isWeekActive = fanT > 0.001;
+
             cards.forEach((card, index) => {
                 let diff = index - normPos;
                 if (diff > total / 2) diff -= total;
                 if (diff < -total / 2) diff += total;
 
                 const absDiff = Math.abs(diff);
-                const pose = getArcTransform(diff, isMobile);
+                const arcPose = getArcTransform(diff, isMobile);
+                let pose = arcPose;
+
+                if (isWeekActive) {
+                    const weekPose = getWeekStackTransform(index, isMobile);
+                    pose = {
+                        x: arcPose.x + (weekPose.x - arcPose.x) * fanT,
+                        y: arcPose.y + (weekPose.y - arcPose.y) * fanT,
+                        scale: arcPose.scale + (weekPose.scale - arcPose.scale) * fanT,
+                        rot: arcPose.rot + (weekPose.rot - arcPose.rot) * fanT,
+                        opacity: arcPose.opacity + (weekPose.opacity - arcPose.opacity) * fanT,
+                        zIndex: fanT > 0.5 ? weekPose.zIndex : arcPose.zIndex
+                    };
+                }
 
                 card.style.transform = `translate(${pose.x.toFixed(2)}px, ${pose.y.toFixed(2)}px) scale(${pose.scale.toFixed(4)}) rotate(${pose.rot.toFixed(2)}deg)`;
                 card.style.opacity = pose.opacity.toFixed(3);
                 card.style.zIndex = pose.zIndex;
                 card.style.pointerEvents = pose.opacity <= 0.02 ? 'none' : 'auto';
-                card.classList.toggle('pos-0', absDiff < 0.45);
+                card.classList.toggle('pos-0', (!isWeekActive && absDiff < 0.45) || (isWeekActive && index === carouselPhysics.weekOrder[total - 1]));
 
-                if (isMovingFast) {
+                if (isMovingFast || (isWeekActive && fanT < 0.95)) {
                     const inner = card.querySelector('.card-tilt-inner');
                     if (inner && inner.classList.contains('is-tilting')) {
                         resetCardTilt(inner);
@@ -1561,6 +1659,15 @@
 
             const p = carouselPhysics;
 
+            if (Math.abs(p.fanTarget - p.fanProgress) > 0.001) {
+                p.fanProgress += (p.fanTarget - p.fanProgress) * (1 - Math.exp(-5.5 * dt));
+                if (Math.abs(p.fanTarget - p.fanProgress) <= 0.002) {
+                    p.fanProgress = p.fanTarget;
+                }
+            } else {
+                p.fanProgress = p.fanTarget;
+            }
+
             if (p.mode === 'spin') {
                 const timeSinceInput = now - p.lastStepTime;
                 if (timeSinceInput < 120) {
@@ -1598,21 +1705,58 @@
                     p.vel = 0;
                     p.driveVel = 0;
                     p.mode = 'idle';
-                    p.rafId = null;
-                    renderCarouselFrame();
                     saveState(true);
-                    return;
                 }
-            } else {
-                p.rafId = null;
-                return;
+            }
+
+            if (p.weekSwapActive && p.weekCurrentPoses) {
+                const isMobile = window.innerWidth <= 860;
+                const factor = 1 - Math.exp(-6.2 * dt);
+                let allSettled = true;
+
+                for (let i = 0; i < hamsterCardsData.length; i++) {
+                    const slotIdx = p.weekOrder.indexOf(i);
+                    const targetPose = getWeekSlotPose(slotIdx, isMobile);
+                    const cur = p.weekCurrentPoses[i];
+
+                    cur.x += (targetPose.x - cur.x) * factor;
+                    cur.y += (targetPose.y - cur.y) * factor;
+                    cur.scale += (targetPose.scale - cur.scale) * factor;
+                    cur.rot += (targetPose.rot - cur.rot) * factor;
+
+                    if (
+                        Math.abs(targetPose.x - cur.x) > 0.25 ||
+                        Math.abs(targetPose.y - cur.y) > 0.25 ||
+                        Math.abs(targetPose.scale - cur.scale) > 0.002 ||
+                        Math.abs(targetPose.rot - cur.rot) > 0.15
+                    ) {
+                        allSettled = false;
+                    } else {
+                        cur.x = targetPose.x;
+                        cur.y = targetPose.y;
+                        cur.scale = targetPose.scale;
+                        cur.rot = targetPose.rot;
+                        cur.zIndex = targetPose.zIndex;
+                    }
+                }
+
+                if (allSettled) {
+                    p.weekSwapActive = false;
+                    p.weekCurrentPoses = null;
+                }
             }
 
             renderCarouselFrame();
+
+            if (p.mode === 'idle' && p.fanProgress === p.fanTarget && !p.weekSwapActive) {
+                p.rafId = null;
+                return;
+            }
             p.rafId = requestAnimationFrame(stepCarouselAnimation);
         }
 
         function changeSlide(direction) {
+            if (isCarouselLocked()) return;
             const p = carouselPhysics;
             const now = performance.now();
             const dtInput = now - p.lastStepTime;
@@ -1651,6 +1795,7 @@
         }
 
         function goToSlideTopToBottom(index) {
+            if (isCarouselLocked()) return;
             const total = hamsterCardsData.length;
             const target = getWrappedIndex(index, total);
             const curMod = getWrappedIndex(Math.round(carouselPhysics.pos), total);
@@ -1666,6 +1811,7 @@
         }
 
         function goToSlide(index) {
+            if (isCarouselLocked()) return;
             const total = hamsterCardsData.length;
             const target = getWrappedIndex(index, total);
             const curMod = getWrappedIndex(Math.round(carouselPhysics.pos), total);
@@ -1744,6 +1890,35 @@
             document.getElementById('task-input').placeholder = period === 'week'
                 ? 'Общее задание недели...'
                 : 'Новое задание дня...';
+
+            const leftPanel = document.querySelector('.left-panel');
+            if (leftPanel) {
+                leftPanel.classList.toggle('week-fan-mode', period === 'week');
+            }
+            if (period === 'week') {
+                if (weekdayEl) weekdayEl.blur();
+                const activeIdx = getWrappedIndex(Math.round(carouselPhysics.pos));
+                carouselPhysics.pos = activeIdx;
+                carouselPhysics.snapTarget = activeIdx;
+                carouselPhysics.vel = 0;
+                carouselPhysics.driveVel = 0;
+                carouselPhysics.mode = 'idle';
+                appState.currentSlide = activeIdx;
+
+                const bottomSlot = carouselPhysics.weekOrder.length - 1;
+                const curSlot = carouselPhysics.weekOrder.indexOf(activeIdx);
+                if (curSlot !== -1 && curSlot !== bottomSlot) {
+                    const prevBottom = carouselPhysics.weekOrder[bottomSlot];
+                    carouselPhysics.weekOrder[bottomSlot] = activeIdx;
+                    carouselPhysics.weekOrder[curSlot] = prevBottom;
+                }
+                carouselPhysics.weekCurrentPoses = null;
+                carouselPhysics.weekSwapActive = false;
+                carouselPhysics.fanTarget = 1;
+            } else {
+                carouselPhysics.fanTarget = 0;
+            }
+            startCarouselLoop();
 
             renderTasks(shouldSave, true);
         }
