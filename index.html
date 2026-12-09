@@ -23,6 +23,7 @@
 
         /* Главный каркас во весь экран */
         .app-shell {
+            flex: 0 1 1100px;
             width: 100%;
             max-width: 1100px;
             height: 100%;
@@ -30,6 +31,39 @@
             display: flex;
             flex-direction: column;
             gap: 16px;
+            min-width: 0;
+            transition: flex-basis 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        body.windows-open .app-shell {
+            min-width: min(920px, 100%);
+        }
+
+        /* Боковая плашка справа на всю высоту экрана */
+        .side-windows-panel {
+            flex: 0 0 0;
+            min-width: 0;
+            height: 100%;
+            margin-left: 0;
+            background: #f8f9fa;
+            border: 0 solid #e9ecef;
+            border-radius: 24px;
+            opacity: 0;
+            transform: translateX(44px);
+            pointer-events: none;
+            overflow: hidden;
+            transition: flex-grow 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                        margin-left 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                        transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                        opacity 0.35s ease;
+        }
+        body.windows-open .side-windows-panel {
+            flex: 1 0 0;
+            min-width: 0;
+            margin-left: 24px;
+            border-width: 1px;
+            opacity: 1;
+            transform: translateX(0);
+            pointer-events: auto;
         }
 
         /* Верхняя шапка */
@@ -120,6 +154,32 @@
         .streak-badge.lit .flame-outer { fill: #ff922b; }
         .streak-badge.lit .flame-inner { fill: #ffd43b; }
         .streak-badge.lit .streak-icon { animation: flamePulse 1.8s infinite ease-in-out; }
+
+        /* Кнопка открытия боковой плашки */
+        .windows-btn {
+            height: 38px;
+            padding: 0 14px;
+            border-radius: 19px;
+            background-color: #f1f3f5;
+            border: 2px solid #e9ecef;
+            color: #495057;
+            font-family: inherit;
+            font-size: 13.5px;
+            font-weight: 700;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+        .windows-btn:hover {
+            border-color: #ced4da;
+            color: #212529;
+            background-color: #e9ecef;
+        }
+        .windows-btn.open {
+            background-color: #e8f8f0;
+            border-color: #2ecc71;
+            color: #1d8348;
+        }
 
         /* Кнопка шестеренки */
         .gear-btn {
@@ -789,6 +849,16 @@
             .progress-header { margin-bottom: 6px; font-size: 13.5px; }
             .right-panel { padding: 12px; border-radius: 18px; gap: 10px; }
             .cloud-box { width: calc(100vw - 24px); }
+            .windows-btn { height: 34px; padding: 0 10px; font-size: 12px; }
+            body.windows-open .app-shell { min-width: 0; }
+            body.windows-open .side-windows-panel {
+                position: fixed;
+                inset: 12px;
+                margin-left: 0;
+                z-index: 200;
+                min-width: 0;
+                width: auto;
+            }
         }
     </style>
 </head>
@@ -810,6 +880,8 @@
                     </svg>
                     <span id="streak-count">0</span>
                 </div>
+
+                <button type="button" class="windows-btn" id="windows-btn" onclick="toggleSideWindow()">Открыть окна</button>
 
                 <button class="gear-btn" id="gear-btn" onclick="toggleCloudBox()" title="Настройки синхронизации">
                     <svg viewBox="0 0 24 24">
@@ -907,6 +979,8 @@
         </div>
     </div>
 
+    <aside class="side-windows-panel" id="side-windows-panel" aria-hidden="true"></aside>
+
     <script>
         const STORAGE_KEY = 'hamster_tracker_state_v1';
         const CLOUD_URL_KEY = 'hamster_google_sheet_url';
@@ -964,6 +1038,15 @@
             if (event.key === 'Enter' || event.key === 'Escape') {
                 lockGoalEdit();
             }
+        }
+
+        /* --- Боковая плашка справа --- */
+        function toggleSideWindow() {
+            const isOpen = document.body.classList.toggle('windows-open');
+            const btn = document.getElementById('windows-btn');
+            const panel = document.getElementById('side-windows-panel');
+            if (btn) btn.classList.toggle('open', isOpen);
+            if (panel) panel.setAttribute('aria-hidden', String(!isOpen));
         }
 
         /* --- Открытие и закрытие всплывающей панели --- */
