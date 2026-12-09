@@ -57,11 +57,11 @@
             transition-timing-function: ease-out;
         }
         body.windows-open .streak-badge {
-            transition-duration: 0.35s, 0.35s, 0.35s, 0.35s, 0.90s;
-            transition-timing-function: ease, ease, ease, ease, cubic-bezier(0.20, 1.40, 0.28, 1);
+            transition-duration: 0.35s, 0.35s, 0.35s, 0.35s, 0.62s;
+            transition-timing-function: ease, ease, ease, ease, cubic-bezier(0.28, 1.15, 0.45, 1);
         }
         body.windows-open .windows-btn {
-            transition-duration: 0.25s, 0.25s, 0.25s, 0.70s;
+            transition-duration: 0.25s, 0.25s, 0.25s, 0.68s;
             transition-timing-function: ease, ease, ease, ease-out;
         }
         body.windows-open .gear-btn {
@@ -351,7 +351,7 @@
                         border-color 0.35s ease,
                         color 0.35s ease,
                         box-shadow 0.35s ease,
-                        transform 0.72s cubic-bezier(0.55, 0.05, 0.35, 1);
+                        transform 0.48s cubic-bezier(0.45, 0.05, 0.4, 1);
         }
         .streak-icon { width: 20px; height: 20px; display: block; }
         .flame-outer { fill: #ced4da; transition: fill 0.35s ease; }
@@ -385,7 +385,7 @@
             transition: border-color 0.25s ease,
                         color 0.25s ease,
                         background-color 0.25s ease,
-                        transform 0.32s ease-out;
+                        transform 0.42s ease-out;
         }
         .windows-btn:hover {
             border-color: #ced4da;
@@ -415,7 +415,7 @@
             transition: border-color 0.25s ease,
                         color 0.25s ease,
                         background-color 0.25s ease,
-                        transform 0.27s ease-out;
+                        transform 0.38s ease-out;
             padding: 0;
         }
         .gear-btn svg {
@@ -456,7 +456,7 @@
             flex-direction: column;
             gap: 10px;
             transform: translateX(0);
-            transition: transform 0.27s ease-out;
+            transition: transform 0.38s ease-out;
             animation: fadeSlide 0.2s ease-out;
         }
         .cloud-box.open { display: flex; }
@@ -581,6 +581,38 @@
         }
         .card-tilt-inner.is-tilting {
             transition: box-shadow 0.2s ease;
+        }
+
+        /* Инерционная встряска карточек при открытии/закрытии правой плашки */
+        .carousel-card:nth-child(1) { --inertia-x: 6px;  --inertia-y: 1.5px;  --inertia-rot: 1.8deg;  --inertia-dur: 0.78s; --inertia-delay: 0ms; }
+        .carousel-card:nth-child(2) { --inertia-x: 9px;  --inertia-y: -2px;   --inertia-rot: -2.3deg; --inertia-dur: 0.88s; --inertia-delay: 26ms; }
+        .carousel-card:nth-child(3) { --inertia-x: 5px;  --inertia-y: 2px;    --inertia-rot: 1.4deg;  --inertia-dur: 0.74s; --inertia-delay: 12ms; }
+        .carousel-card:nth-child(4) { --inertia-x: 10px; --inertia-y: -1.5px; --inertia-rot: -2.7deg; --inertia-dur: 0.94s; --inertia-delay: 40ms; }
+        .carousel-card:nth-child(5) { --inertia-x: 7px;  --inertia-y: 1.5px;  --inertia-rot: 2.1deg;  --inertia-dur: 0.82s; --inertia-delay: 18ms; }
+        .carousel-card:nth-child(6) { --inertia-x: 8.5px;--inertia-y: -2px;   --inertia-rot: -1.7deg; --inertia-dur: 0.90s; --inertia-delay: 32ms; }
+        .carousel-card:nth-child(7) { --inertia-x: 5.5px;--inertia-y: 1px;    --inertia-rot: 2.4deg;  --inertia-dur: 0.76s; --inertia-delay: 8ms; }
+
+        @keyframes cardInertiaOpen {
+            0%   { translate: 0 0; rotate: 0deg; }
+            20%  { translate: var(--inertia-x, 8px) var(--inertia-y, 1.5px); rotate: var(--inertia-rot, 2deg); }
+            45%  { translate: calc(var(--inertia-x, 8px) * -0.58) calc(var(--inertia-y, 1.5px) * -0.5); rotate: calc(var(--inertia-rot, 2deg) * -0.62); }
+            68%  { translate: calc(var(--inertia-x, 8px) * 0.28) calc(var(--inertia-y, 1.5px) * 0.25); rotate: calc(var(--inertia-rot, 2deg) * 0.3); }
+            85%  { translate: calc(var(--inertia-x, 8px) * -0.1) 0px; rotate: calc(var(--inertia-rot, 2deg) * -0.12); }
+            100% { translate: 0 0; rotate: 0deg; }
+        }
+        @keyframes cardInertiaClose {
+            0%   { translate: 0 0; rotate: 0deg; }
+            20%  { translate: calc(var(--inertia-x, 8px) * -1) calc(var(--inertia-y, 1.5px) * -1); rotate: calc(var(--inertia-rot, 2deg) * -1); }
+            45%  { translate: calc(var(--inertia-x, 8px) * 0.58) calc(var(--inertia-y, 1.5px) * 0.5); rotate: calc(var(--inertia-rot, 2deg) * 0.62); }
+            68%  { translate: calc(var(--inertia-x, 8px) * -0.28) calc(var(--inertia-y, 1.5px) * -0.25); rotate: calc(var(--inertia-rot, 2deg) * -0.3); }
+            85%  { translate: calc(var(--inertia-x, 8px) * 0.1) 0px; rotate: calc(var(--inertia-rot, 2deg) * 0.12); }
+            100% { translate: 0 0; rotate: 0deg; }
+        }
+        .carousel-card.inertia-open .card-tilt-inner {
+            animation: cardInertiaOpen var(--inertia-dur, 0.82s) cubic-bezier(0.22, 0.61, 0.36, 1) var(--inertia-delay, 0ms) both;
+        }
+        .carousel-card.inertia-close .card-tilt-inner {
+            animation: cardInertiaClose var(--inertia-dur, 0.82s) cubic-bezier(0.22, 0.61, 0.36, 1) var(--inertia-delay, 0ms) both;
         }
 
         /* Встроенный контент карточки хомяка */
@@ -1290,6 +1322,22 @@
             document.documentElement.style.setProperty('--side-panel-w', `${panelWidth.toFixed(1)}px`);
         }
 
+        function triggerCardsInertia(isOpen) {
+            const cards = document.querySelectorAll('.carousel-card');
+            const cls = isOpen ? 'inertia-open' : 'inertia-close';
+            cards.forEach(card => {
+                card.classList.remove('inertia-open', 'inertia-close');
+                void card.offsetWidth;
+                card.classList.add(cls);
+                const inner = card.querySelector('.card-tilt-inner');
+                if (inner) {
+                    inner.addEventListener('animationend', () => {
+                        card.classList.remove('inertia-open', 'inertia-close');
+                    }, { once: true });
+                }
+            });
+        }
+
         function toggleSideWindow() {
             const willOpen = !document.body.classList.contains('windows-open');
             if (willOpen) {
@@ -1300,6 +1348,7 @@
             const panel = document.getElementById('side-windows-panel');
             if (btn) btn.classList.toggle('open', isOpen);
             if (panel) panel.setAttribute('aria-hidden', String(!isOpen));
+            triggerCardsInertia(isOpen);
         }
 
         window.addEventListener('resize', () => {
