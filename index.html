@@ -41,11 +41,44 @@
             flex-direction: column;
             gap: 14px;
             min-width: 0;
-            transform: translateX(0);
-            transition: transform 0.45s ease-out;
         }
-        body.windows-open .app-shell {
+        body.windows-open .tabs,
+        body.windows-open .streak-badge,
+        body.windows-open .windows-btn,
+        body.windows-open .gear-btn,
+        body.windows-open .cloud-box,
+        body.windows-open .left-panel,
+        body.windows-open .right-panel {
             transform: translateX(var(--app-shift-x, 0px));
+        }
+        /* При открытии (сдвиг влево) первыми идут левые элементы, чтобы не накладываться */
+        body.windows-open .tabs {
+            transition-duration: 0.48s;
+            transition-timing-function: ease-out;
+        }
+        body.windows-open .streak-badge {
+            transition-duration: 0.35s, 0.35s, 0.35s, 0.35s, 0.90s;
+            transition-timing-function: ease, ease, ease, ease, cubic-bezier(0.20, 1.40, 0.28, 1);
+        }
+        body.windows-open .windows-btn {
+            transition-duration: 0.25s, 0.25s, 0.25s, 0.70s;
+            transition-timing-function: ease, ease, ease, ease-out;
+        }
+        body.windows-open .gear-btn {
+            transition-duration: 0.25s, 0.25s, 0.25s, 0.71s;
+            transition-timing-function: ease, ease, ease, ease-out;
+        }
+        body.windows-open .cloud-box {
+            transition-duration: 0.71s;
+            transition-timing-function: ease-out;
+        }
+        body.windows-open .left-panel {
+            transition-duration: 0.36s;
+            transition-timing-function: ease-out;
+        }
+        body.windows-open .right-panel {
+            transition-duration: 0.42s;
+            transition-timing-function: ease-in-out;
         }
 
         /* Боковая плашка справа на всю высоту основной области */
@@ -62,8 +95,8 @@
             transform: translateX(calc(100% + 48px));
             pointer-events: none;
             overflow: hidden;
-            transition: transform 0.45s ease-out,
-                        opacity 0.35s ease-out;
+            transition: transform 0.60s ease-out,
+                        opacity 0.38s ease-out;
         }
         body.windows-open .side-windows-panel {
             opacity: 1;
@@ -257,6 +290,8 @@
             border-radius: 14px;
             gap: 5px;
             width: 224px;
+            transform: translateX(0);
+            transition: transform 0.41s ease-in;
         }
         .tab-btn {
             flex: 1;
@@ -311,7 +346,12 @@
             font-weight: 800;
             font-size: 16px;
             user-select: none;
-            transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform: translateX(0);
+            transition: background-color 0.35s ease,
+                        border-color 0.35s ease,
+                        color 0.35s ease,
+                        box-shadow 0.35s ease,
+                        transform 0.72s cubic-bezier(0.55, 0.05, 0.35, 1);
         }
         .streak-icon { width: 20px; height: 20px; display: block; }
         .flame-outer { fill: #ced4da; transition: fill 0.35s ease; }
@@ -341,7 +381,11 @@
             font-weight: 700;
             white-space: nowrap;
             cursor: pointer;
-            transition: all 0.25s ease;
+            transform: translateX(0);
+            transition: border-color 0.25s ease,
+                        color 0.25s ease,
+                        background-color 0.25s ease,
+                        transform 0.32s ease-out;
         }
         .windows-btn:hover {
             border-color: #ced4da;
@@ -367,7 +411,11 @@
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            transition: all 0.25s ease;
+            transform: translateX(0);
+            transition: border-color 0.25s ease,
+                        color 0.25s ease,
+                        background-color 0.25s ease,
+                        transform 0.27s ease-out;
             padding: 0;
         }
         .gear-btn svg {
@@ -407,6 +455,8 @@
             display: none;
             flex-direction: column;
             gap: 10px;
+            transform: translateX(0);
+            transition: transform 0.27s ease-out;
             animation: fadeSlide 0.2s ease-out;
         }
         .cloud-box.open { display: flex; }
@@ -468,6 +518,8 @@
             align-items: center;
             gap: 14px;
             min-height: 0;
+            transform: translateX(0);
+            transition: transform 0.41s ease-in-out;
         }
 
         .carousel-section {
@@ -816,6 +868,8 @@
             flex-direction: column;
             gap: 14px;
             min-height: 0;
+            transform: translateX(0);
+            transition: transform 0.34s ease-out;
         }
 
         .add-task-panel {
