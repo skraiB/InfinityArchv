@@ -140,8 +140,8 @@
         /* Плавающее окно поверх интерфейса */
         .floating-window {
             position: fixed;
-            width: 340px;
-            height: 240px;
+            width: 420px;
+            height: 420px;
             background: #ffffff;
             border: 2px solid #8ce0b0;
             border-radius: 16px;
@@ -150,12 +150,18 @@
             flex-direction: column;
             overflow: hidden;
             z-index: 500;
-            transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+            transform-origin: center center;
+            transition: opacity 0.24s ease, transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
         }
         .floating-window.minimized {
             opacity: 0;
-            transform: translateY(28px) scale(0.86);
+            transform: translate(var(--win-min-x, 0px), var(--win-min-y, 160px)) scale(0.08);
             pointer-events: none;
+            transition: opacity 0.22s ease 0.04s, transform 0.28s cubic-bezier(0.32, 0, 0.67, 0);
+        }
+        .floating-window.is-dragging {
+            cursor: grabbing !important;
+            user-select: none;
         }
         .floating-win-header {
             height: 36px;
@@ -245,7 +251,16 @@
             gap: 3px;
             padding: 4px 0 3px;
             cursor: pointer;
-            transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+            transition: background-color 0.28s ease,
+                        border-color 0.28s ease,
+                        box-shadow 0.28s ease,
+                        color 0.28s ease,
+                        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+            animation: taskbarItemIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        @keyframes taskbarItemIn {
+            0% { opacity: 0; transform: scale(0.72); }
+            100% { opacity: 1; transform: scale(1); }
         }
         .taskbar-item:hover {
             background: rgba(255, 255, 255, 0.85);
@@ -256,6 +271,11 @@
             border-color: #dee2e6;
             box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
             color: #212529;
+        }
+        .taskbar-item.is-dragging {
+            transition: none;
+            z-index: 2;
+            cursor: grabbing;
         }
         .taskbar-item-icon {
             width: 18px;
@@ -271,7 +291,7 @@
             height: 3px;
             border-radius: 2px;
             background-color: #adb5bd;
-            transition: width 0.22s ease, background-color 0.22s ease;
+            transition: width 0.30s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.28s ease;
         }
         .taskbar-item.visible-win .taskbar-active-bar,
         .taskbar-item.active .taskbar-active-bar {
@@ -1375,6 +1395,7 @@
         let floatingWinZ = 500;
         let floatingWinCount = 0;
         let floatingDragState = null;
+        let taskbarDragState = null;
         const floatingWindows = [];
 
         function syncTaskbarVisibility() {
@@ -1392,7 +1413,27 @@
             });
         }
 
+        function updateWindowMinTarget(entry) {
+            const { win, item } = entry;
+            if (!win || !item) return;
+            const itemRect = item.getBoundingClientRect();
+            const isMobile = window.innerWidth <= 860;
+            const taskbarRestingCenterY = window.innerHeight - (isMobile ? 12 : 16) - 26;
+            const wasTaskbarOpen = document.body.classList.contains('taskbar-open');
+            const iconCenterX = itemRect.left + itemRect.width / 2;
+            const iconCenterY = (wasTaskbarOpen && itemRect.height > 0 && itemRect.top < window.innerHeight)
+                ? (itemRect.top + itemRect.height / 2)
+                : taskbarRestingCenterY;
+            const winCenterX = win.offsetLeft + win.offsetWidth / 2;
+            const winCenterY = win.offsetTop + win.offsetHeight / 2;
+            win.style.setProperty('--win-min-x', `${(iconCenterX - winCenterX).toFixed(1)}px`);
+            win.style.setProperty('--win-min-y', `${(iconCenterY - winCenterY).toFixed(1)}px`);
+        }
+
         function setActiveFloatingWindow(targetEntry) {
+            if (targetEntry.minimized) {
+                updateWindowMinTarget(targetEntry);
+            }
             targetEntry.minimized = false;
             targetEntry.win.classList.remove('minimized');
             targetEntry.win.style.zIndex = ++floatingWinZ;
@@ -1400,6 +1441,7 @@
         }
 
         function minimizeFloatingWindow(targetEntry) {
+            updateWindowMinTarget(targetEntry);
             targetEntry.minimized = true;
             targetEntry.win.classList.add('minimized');
 
@@ -1410,9 +1452,35 @@
             syncTaskbarIndicators(topVisible);
         }
 
+        function animateTaskbarLayout(taskbar, mutateFn, excludeItem = null) {
+            if (!taskbar) {
+                mutateFn();
+                return;
+            }
+            const items = Array.from(taskbar.children);
+            const beforeLeft = new Map();
+            items.forEach(el => {
+                if (el !== excludeItem) beforeLeft.set(el, el.getBoundingClientRect().left);
+            });
+            mutateFn();
+            items.forEach(el => {
+                if (el === excludeItem || !el.isConnected) return;
+                const oldX = beforeLeft.get(el);
+                if (oldX === undefined) return;
+                const dx = oldX - el.getBoundingClientRect().left;
+                if (Math.abs(dx) < 0.5) return;
+                el.style.transition = 'none';
+                el.style.transform = `translateX(${dx.toFixed(1)}px)`;
+                void el.offsetWidth;
+                el.style.transition = '';
+                el.style.transform = '';
+            });
+        }
+
         function closeFloatingWindow(targetEntry) {
             targetEntry.win.remove();
-            targetEntry.item.remove();
+            const taskbar = document.getElementById('bottom-taskbar');
+            animateTaskbarLayout(taskbar, () => targetEntry.item.remove());
             const idx = floatingWindows.indexOf(targetEntry);
             if (idx !== -1) floatingWindows.splice(idx, 1);
 
@@ -1434,8 +1502,8 @@
 
             const offset = (floatingWinCount % 6) * 24;
             floatingWinCount++;
-            const startLeft = Math.round(window.innerWidth / 2 - 170 + offset);
-            const startTop = Math.round(window.innerHeight / 2 - 120 + offset);
+            const startLeft = Math.round(window.innerWidth / 2 - 210 + offset);
+            const startTop = Math.round(window.innerHeight / 2 - 210 + offset);
 
             win.style.left = startLeft + 'px';
             win.style.top = startTop + 'px';
@@ -1488,15 +1556,56 @@
                 setActiveFloatingWindow(entry);
             });
 
+            let suppressTaskbarClick = false;
+            taskbarItem.addEventListener('pointerdown', (e) => {
+                if (e.button !== 0) return;
+                suppressTaskbarClick = false;
+                taskbarDragState = {
+                    entry,
+                    item: taskbarItem,
+                    startX: e.clientX,
+                    active: false,
+                    pointerOffsetFromCenter: 0,
+                    onSuppress: () => { suppressTaskbarClick = true; }
+                };
+            });
+
             taskbarItem.onclick = () => {
+                if (suppressTaskbarClick) {
+                    suppressTaskbarClick = false;
+                    return;
+                }
                 setActiveFloatingWindow(entry);
             };
 
-            header.addEventListener('pointerdown', (e) => {
+            function isNearWindowBorder(e) {
+                const rect = win.getBoundingClientRect();
+                const edge = 10;
+                return (
+                    e.clientX - rect.left <= edge ||
+                    rect.right - e.clientX <= edge ||
+                    e.clientY - rect.top <= edge ||
+                    rect.bottom - e.clientY <= edge
+                );
+            }
+
+            win.addEventListener('pointermove', (e) => {
+                if (floatingDragState) return;
+                if (e.target.closest('.floating-win-header, .floating-win-close, .floating-win-min')) {
+                    win.style.cursor = '';
+                    return;
+                }
+                win.style.cursor = isNearWindowBorder(e) ? 'grab' : '';
+            });
+
+            win.addEventListener('pointerdown', (e) => {
                 if (e.button !== 0) return;
                 if (e.target.closest('.floating-win-close, .floating-win-min')) return;
+                const onHeader = !!e.target.closest('.floating-win-header');
+                if (!onHeader && !isNearWindowBorder(e)) return;
                 e.preventDefault();
                 setActiveFloatingWindow(entry);
+                win.classList.add('is-dragging');
                 floatingDragState = {
                     win,
                     startX: e.clientX,
@@ -1506,22 +1615,86 @@
                 };
             });
 
-            document.getElementById('bottom-taskbar').appendChild(taskbarItem);
+            const taskbar = document.getElementById('bottom-taskbar');
+            animateTaskbarLayout(taskbar, () => {
+                taskbar.appendChild(taskbarItem);
+            }, taskbarItem);
             document.body.appendChild(win);
 
-            setActiveFloatingWindow(entry);
             syncTaskbarVisibility();
+            win.style.transition = 'none';
+            win.classList.add('minimized');
+            updateWindowMinTarget(entry);
+            void win.offsetWidth;
+            win.style.transition = '';
+            entry.minimized = true;
+            setActiveFloatingWindow(entry);
         }
 
         document.addEventListener('pointermove', (e) => {
-            if (!floatingDragState) return;
-            const d = floatingDragState;
-            d.win.style.left = (d.origLeft + (e.clientX - d.startX)) + 'px';
-            d.win.style.top = (d.origTop + (e.clientY - d.startY)) + 'px';
+            if (floatingDragState) {
+                const d = floatingDragState;
+                const winW = d.win.offsetWidth || 420;
+                const winH = d.win.offsetHeight || 420;
+                const rawLeft = d.origLeft + (e.clientX - d.startX);
+                const rawTop = d.origTop + (e.clientY - d.startY);
+                const clampedLeft = Math.max(-(winW - 60), Math.min(window.innerWidth - 60, rawLeft));
+                const clampedTop = Math.max(-(winH - 48), Math.min(window.innerHeight - 56, rawTop));
+                d.win.style.left = clampedLeft + 'px';
+                d.win.style.top = clampedTop + 'px';
+            }
+            if (taskbarDragState) {
+                const td = taskbarDragState;
+                const taskbar = document.getElementById('bottom-taskbar');
+                if (!taskbar) return;
+                if (!td.active) {
+                    if (Math.abs(e.clientX - td.startX) <= 5) return;
+                    td.active = true;
+                    td.onSuppress();
+                    const barRect = taskbar.getBoundingClientRect();
+                    const itemCenterInBar = td.item.offsetLeft + td.item.offsetWidth / 2;
+                    td.pointerOffsetFromCenter = e.clientX - (barRect.left + itemCenterInBar);
+                    td.item.classList.add('is-dragging');
+                }
+                const targetCenterX = e.clientX - td.pointerOffsetFromCenter;
+                const prev = td.item.previousElementSibling;
+                if (prev) {
+                    const prevRect = prev.getBoundingClientRect();
+                    if (targetCenterX < prevRect.left + prevRect.width / 2) {
+                        animateTaskbarLayout(taskbar, () => taskbar.insertBefore(td.item, prev), td.item);
+                    }
+                }
+                const next = td.item.nextElementSibling;
+                if (next) {
+                    const nextRect = next.getBoundingClientRect();
+                    if (targetCenterX > nextRect.left + nextRect.width / 2) {
+                        animateTaskbarLayout(taskbar, () => taskbar.insertBefore(next, td.item), td.item);
+                    }
+                }
+                const barRectNow = taskbar.getBoundingClientRect();
+                const currentLayoutCenterX = barRectNow.left + td.item.offsetLeft + td.item.offsetWidth / 2;
+                td.item.style.transform = `translateX(${(targetCenterX - currentLayoutCenterX).toFixed(1)}px) scale(1.06)`;
+            }
         });
 
         function stopFloatingDrag() {
+            if (floatingDragState && floatingDragState.win) {
+                floatingDragState.win.classList.remove('is-dragging');
+            }
             floatingDragState = null;
+            if (taskbarDragState) {
+                const td = taskbarDragState;
+                td.item.classList.remove('is-dragging');
+                td.item.style.transform = '';
+                if (td.active) {
+                    const taskbar = document.getElementById('bottom-taskbar');
+                    if (taskbar) {
+                        const orderedItems = Array.from(taskbar.children);
+                        floatingWindows.sort((a, b) => orderedItems.indexOf(a.item) - orderedItems.indexOf(b.item));
+                    }
+                }
+                taskbarDragState = null;
+            }
         }
         document.addEventListener('pointerup', stopFloatingDrag);
         document.addEventListener('pointercancel', stopFloatingDrag);
