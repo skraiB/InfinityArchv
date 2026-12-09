@@ -11,11 +11,20 @@
         body {
             background-color: #ffffff;
             margin: 0;
-            padding: 20px 28px;
+            padding: 16px 28px;
             font-family: system-ui, -apple-system, sans-serif;
             height: 100vh;
             width: 100vw;
             overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .page-main {
+            position: relative;
+            flex: 1;
+            min-height: 0;
+            width: 100%;
             display: flex;
             justify-content: center;
             align-items: center;
@@ -23,47 +32,211 @@
 
         /* Главный каркас во весь экран */
         .app-shell {
-            flex: 0 1 1100px;
-            width: 100%;
+            flex: 0 0 auto;
+            width: min(1100px, 100%);
             max-width: 1100px;
             height: 100%;
-            max-height: 840px;
+            max-height: 760px;
             display: flex;
             flex-direction: column;
-            gap: 16px;
+            gap: 14px;
             min-width: 0;
-            transition: flex-basis 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+            transform: translateX(0);
+            transition: transform 0.45s ease-out;
         }
         body.windows-open .app-shell {
-            min-width: min(920px, 100%);
+            transform: translateX(var(--app-shift-x, 0px));
         }
 
-        /* Боковая плашка справа на всю высоту экрана */
+        /* Боковая плашка справа на всю высоту основной области */
         .side-windows-panel {
-            flex: 0 0 0;
-            min-width: 0;
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: var(--side-panel-w, 320px);
             height: 100%;
-            margin-left: 0;
             background: #f8f9fa;
-            border: 0 solid #e9ecef;
+            border: 1px solid #e9ecef;
             border-radius: 24px;
             opacity: 0;
-            transform: translateX(44px);
+            transform: translateX(calc(100% + 48px));
             pointer-events: none;
             overflow: hidden;
-            transition: flex-grow 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-                        margin-left 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-                        transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-                        opacity 0.35s ease;
+            transition: transform 0.45s ease-out,
+                        opacity 0.35s ease-out;
         }
         body.windows-open .side-windows-panel {
-            flex: 1 0 0;
-            min-width: 0;
-            margin-left: 24px;
-            border-width: 1px;
             opacity: 1;
             transform: translateX(0);
             pointer-events: auto;
+        }
+        .side-windows-inner {
+            width: 100%;
+            height: 100%;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+        .add-window-btn {
+            background-color: #2ecc71;
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            padding: 10px 18px;
+            font-family: inherit;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease;
+        }
+        .add-window-btn:hover { background-color: #27ae60; transform: translateY(-1px) scale(1.03); }
+        .add-window-btn:active { transform: scale(0.97); }
+
+        /* Плавающее окно поверх интерфейса */
+        .floating-window {
+            position: fixed;
+            width: 340px;
+            height: 240px;
+            background: #ffffff;
+            border: 3px solid #dee2e6;
+            border-radius: 16px;
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.16);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            z-index: 500;
+            transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .floating-window.minimized {
+            opacity: 0;
+            transform: translateY(28px) scale(0.86);
+            pointer-events: none;
+        }
+        .floating-win-header {
+            height: 36px;
+            flex-shrink: 0;
+            background: #e9ecef;
+            border-bottom: 1px solid #dee2e6;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 4px;
+            padding: 0 8px;
+            cursor: grab;
+            user-select: none;
+        }
+        .floating-win-header:active {
+            cursor: grabbing;
+        }
+        .floating-win-min,
+        .floating-win-close {
+            width: 24px;
+            height: 24px;
+            border: none;
+            border-radius: 7px;
+            background: transparent;
+            color: #495057;
+            font-size: 14px;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+        .floating-win-min:hover {
+            background-color: #dee2e6;
+            color: #212529;
+        }
+        .floating-win-close:hover {
+            background-color: #fee2e2;
+            color: #e03131;
+        }
+        .floating-win-body {
+            flex: 1;
+            min-height: 0;
+        }
+
+        /* Нижняя панель задач во всю ширину */
+        .bottom-taskbar {
+            width: 100%;
+            height: 0;
+            margin-top: 0;
+            flex-shrink: 0;
+            background: #f8f9fa;
+            border: 0 solid #e9ecef;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 0 16px;
+            opacity: 0;
+            transform: translateY(16px);
+            pointer-events: none;
+            overflow: hidden;
+            transition: height 0.4s ease-out,
+                        margin-top 0.4s ease-out,
+                        transform 0.4s ease-out,
+                        opacity 0.32s ease-out;
+        }
+        body.taskbar-open .bottom-taskbar {
+            height: 52px;
+            margin-top: 14px;
+            border-width: 1px;
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+        .taskbar-item {
+            position: relative;
+            width: 40px;
+            height: 36px;
+            border: 1.5px solid transparent;
+            border-radius: 10px;
+            background: transparent;
+            color: #495057;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            padding: 4px 0 3px;
+            cursor: pointer;
+            transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+        }
+        .taskbar-item:hover {
+            background: rgba(255, 255, 255, 0.85);
+            border-color: #dee2e6;
+        }
+        .taskbar-item.active {
+            background: #ffffff;
+            border-color: #dee2e6;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+            color: #212529;
+        }
+        .taskbar-item-icon {
+            width: 18px;
+            height: 18px;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .taskbar-active-bar {
+            width: 6px;
+            height: 3px;
+            border-radius: 2px;
+            background-color: #adb5bd;
+            transition: width 0.22s ease, background-color 0.22s ease;
+        }
+        .taskbar-item.visible-win .taskbar-active-bar,
+        .taskbar-item.active .taskbar-active-bar {
+            width: 18px;
+            background-color: #2ecc71;
         }
 
         /* Верхняя шапка */
@@ -864,6 +1037,7 @@
 </head>
 <body>
 
+    <div class="page-main">
     <div class="app-shell">
         <!-- Верхняя шапка -->
         <div class="top-bar">
@@ -979,7 +1153,14 @@
         </div>
     </div>
 
-    <aside class="side-windows-panel" id="side-windows-panel" aria-hidden="true"></aside>
+    <aside class="side-windows-panel" id="side-windows-panel" aria-hidden="true">
+        <div class="side-windows-inner">
+            <button type="button" class="add-window-btn" onclick="createFloatingWindow()">Добавить окно</button>
+        </div>
+    </aside>
+    </div>
+
+    <footer class="bottom-taskbar" id="bottom-taskbar" aria-hidden="true"></footer>
 
     <script>
         const STORAGE_KEY = 'hamster_tracker_state_v1';
@@ -1040,14 +1221,193 @@
             }
         }
 
-        /* --- Боковая плашка справа --- */
+        /* --- Боковая плашка справа и нижняя панель задач --- */
+        function updateSidePanelLayout() {
+            const mainEl = document.querySelector('.page-main');
+            const shellEl = document.querySelector('.app-shell');
+            if (!mainEl || !shellEl) return;
+
+            const mainWidth = mainEl.clientWidth;
+            const shellWidth = shellEl.offsetWidth;
+            const shiftX = Math.max(0, (mainWidth - shellWidth) / 2);
+            const panelWidth = Math.max(0, mainWidth - shellWidth - 24);
+
+            document.documentElement.style.setProperty('--app-shift-x', `-${shiftX.toFixed(1)}px`);
+            document.documentElement.style.setProperty('--side-panel-w', `${panelWidth.toFixed(1)}px`);
+        }
+
         function toggleSideWindow() {
+            const willOpen = !document.body.classList.contains('windows-open');
+            if (willOpen) {
+                updateSidePanelLayout();
+            }
             const isOpen = document.body.classList.toggle('windows-open');
             const btn = document.getElementById('windows-btn');
             const panel = document.getElementById('side-windows-panel');
             if (btn) btn.classList.toggle('open', isOpen);
             if (panel) panel.setAttribute('aria-hidden', String(!isOpen));
         }
+
+        window.addEventListener('resize', () => {
+            if (document.body.classList.contains('windows-open')) {
+                updateSidePanelLayout();
+            }
+        });
+
+        /* --- Плавающие окна --- */
+        let floatingWinZ = 500;
+        let floatingWinCount = 0;
+        let floatingDragState = null;
+        const floatingWindows = [];
+
+        function syncTaskbarVisibility() {
+            const taskbar = document.getElementById('bottom-taskbar');
+            const hasWindows = floatingWindows.length > 0;
+            document.body.classList.toggle('taskbar-open', hasWindows);
+            if (taskbar) taskbar.setAttribute('aria-hidden', String(!hasWindows));
+        }
+
+        function syncTaskbarIndicators(focusedEntry = null) {
+            floatingWindows.forEach(entry => {
+                const isVisible = !entry.minimized;
+                entry.item.classList.toggle('visible-win', isVisible);
+                entry.item.classList.toggle('active', isVisible && entry === focusedEntry);
+            });
+        }
+
+        function setActiveFloatingWindow(targetEntry) {
+            targetEntry.minimized = false;
+            targetEntry.win.classList.remove('minimized');
+            targetEntry.win.style.zIndex = ++floatingWinZ;
+            syncTaskbarIndicators(targetEntry);
+        }
+
+        function minimizeFloatingWindow(targetEntry) {
+            targetEntry.minimized = true;
+            targetEntry.win.classList.add('minimized');
+
+            const visibleWindows = floatingWindows.filter(e => !e.minimized);
+            const topVisible = visibleWindows.length > 0
+                ? visibleWindows.reduce((top, cur) => Number(cur.win.style.zIndex) > Number(top.win.style.zIndex) ? cur : top)
+                : null;
+            syncTaskbarIndicators(topVisible);
+        }
+
+        function closeFloatingWindow(targetEntry) {
+            targetEntry.win.remove();
+            targetEntry.item.remove();
+            const idx = floatingWindows.indexOf(targetEntry);
+            if (idx !== -1) floatingWindows.splice(idx, 1);
+
+            const visibleWindows = floatingWindows.filter(e => !e.minimized);
+            const topVisible = visibleWindows.length > 0
+                ? visibleWindows.reduce((top, cur) => Number(cur.win.style.zIndex) > Number(top.win.style.zIndex) ? cur : top)
+                : null;
+            if (topVisible) {
+                setActiveFloatingWindow(topVisible);
+            } else {
+                syncTaskbarIndicators(null);
+            }
+            syncTaskbarVisibility();
+        }
+
+        function createFloatingWindow() {
+            const win = document.createElement('div');
+            win.className = 'floating-window';
+
+            const offset = (floatingWinCount % 6) * 24;
+            floatingWinCount++;
+            const startLeft = Math.round(window.innerWidth / 2 - 170 + offset);
+            const startTop = Math.round(window.innerHeight / 2 - 120 + offset);
+
+            win.style.left = startLeft + 'px';
+            win.style.top = startTop + 'px';
+
+            const header = document.createElement('div');
+            header.className = 'floating-win-header';
+
+            const minBtn = document.createElement('button');
+            minBtn.type = 'button';
+            minBtn.className = 'floating-win-min';
+            minBtn.title = 'Свернуть окно';
+            minBtn.textContent = '—';
+
+            const closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'floating-win-close';
+            closeBtn.title = 'Закрыть окно';
+            closeBtn.textContent = '✕';
+
+            const bodyEl = document.createElement('div');
+            bodyEl.className = 'floating-win-body';
+
+            header.appendChild(minBtn);
+            header.appendChild(closeBtn);
+            win.appendChild(header);
+            win.appendChild(bodyEl);
+
+            const taskbarItem = document.createElement('button');
+            taskbarItem.type = 'button';
+            taskbarItem.className = 'taskbar-item';
+            taskbarItem.title = `Окно ${floatingWinCount}`;
+            taskbarItem.innerHTML = `
+                <svg class="taskbar-item-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+                    <line x1="3" y1="9" x2="21" y2="9"></line>
+                </svg>
+                <span class="taskbar-active-bar"></span>
+            `;
+
+            const entry = { win, item: taskbarItem, minimized: false };
+            floatingWindows.push(entry);
+
+            minBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+            minBtn.onclick = () => minimizeFloatingWindow(entry);
+
+            closeBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+            closeBtn.onclick = () => closeFloatingWindow(entry);
+
+            win.addEventListener('pointerdown', () => {
+                setActiveFloatingWindow(entry);
+            });
+
+            taskbarItem.onclick = () => {
+                setActiveFloatingWindow(entry);
+            };
+
+            header.addEventListener('pointerdown', (e) => {
+                if (e.button !== 0) return;
+                if (e.target.closest('.floating-win-close, .floating-win-min')) return;
+                e.preventDefault();
+                setActiveFloatingWindow(entry);
+                floatingDragState = {
+                    win,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    origLeft: win.offsetLeft,
+                    origTop: win.offsetTop
+                };
+            });
+
+            document.getElementById('bottom-taskbar').appendChild(taskbarItem);
+            document.body.appendChild(win);
+
+            setActiveFloatingWindow(entry);
+            syncTaskbarVisibility();
+        }
+
+        document.addEventListener('pointermove', (e) => {
+            if (!floatingDragState) return;
+            const d = floatingDragState;
+            d.win.style.left = (d.origLeft + (e.clientX - d.startX)) + 'px';
+            d.win.style.top = (d.origTop + (e.clientY - d.startY)) + 'px';
+        });
+
+        function stopFloatingDrag() {
+            floatingDragState = null;
+        }
+        document.addEventListener('pointerup', stopFloatingDrag);
+        document.addEventListener('pointercancel', stopFloatingDrag);
 
         /* --- Открытие и закрытие всплывающей панели --- */
         function toggleCloudBox(forceClose = false) {
